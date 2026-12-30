@@ -877,7 +877,21 @@ function installLiftback(){
 }
 
 function hatchTrim(){
- const matting=mat("Wykładzina",0x292b2d,.94,0);
+ // Close-fitting felt liner. Under the hatch the contact shadow is strongest
+ // at the seat back, over the wheel houses and below the loading lip.
+ const felt=document.createElement('canvas');felt.width=512;felt.height=512;
+ const context=felt.getContext('2d');
+ const fabric=context.createImageData(512,512);
+ let state=132;
+ for(let iy=0;iy<512;iy++)for(let ix=0;ix<512;ix++){
+  state=(Math.imul(1664525,state)+1013904223)>>>0;
+  const margin=Math.min(ix,511-ix,iy,511-iy);
+  const value=(32+(state>>>27)*.48)*(1-.57*Math.exp(-margin/27));
+  fabric.data.set([value,value+1,value+2,255],4*(iy*512+ix))
+ }
+ context.putImageData(fabric,0,0);
+ const carpetMap=new T.CanvasTexture(felt);carpetMap.colorSpace=T.SRGBColorSpace;
+ const matting=mat("Wykładzina",0xd1d2d3,.96,0,{map:carpetMap});
  const shell=mat("Osłona bagażnika",0x242629,.64,.015);
  const join=(a,b,t)=>a.map((x,k)=>mix(x,b[k],t));
  const rearLip=(s,t)=>cap(false,s*hatchWidth(.653+.447*t),.653+.447*t);
@@ -890,26 +904,48 @@ function hatchTrim(){
  };
  const threshold=u=>cap(false,mix(-.456,.456,u),.653);
  part="Tailgate";
- // Molded inner tailgate trim, the recessed pull and the catch.
- skin(shell,38,27,(u,v)=>{
-  let p=join(backEdge(-1,v),backEdge(1,v),u);
-  p[0]+=.012*sin(u*PI)*sin(v*PI);
-  return p
- });
- skin(paint,46,6,(u,v)=>join(threshold(u),join(backEdge(-1,0),backEdge(1,0),u),v));
- skin(shell,52,9,(u,v)=>join(join(backEdge(-1,1),backEdge(1,1),u),
+ // Form the trim as a single moulding. With the hatch open +X faces the user.
+ const smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+ const pull=(z,y)=>Math.hypot(max(0,abs(abs(z)-.343)-.069),max(0,abs(y-.789)-.009));
+ const lining=(z,y)=>{
+  const t=(y-.691)/.343;
+  let x=backEdge(1,t)[0]+.009*(1-(z/.56)**2);
+  x+=.015*smooth((y-.83)/.03)-.016*smooth((y-.985)/.035);
+  x+=.034*smooth((.211-abs(z))/.089)*smooth((y-.845)/.047);
+  x-=.037*smooth((.032-pull(z,y))/.021);
+  x-=.013*smooth((.12-abs(z))/.041)*smooth((.766-y)/.04);
+  return [x,y,z]
+ };
+ skin(shell,122,56,(u,v)=>lining(backEdge(1,v)[2]*(u*2-1),.691+.343*v));
+ skin(paint,56,7,(u,v)=>join(threshold(u),lining((2*u-1)*backEdge(1,0)[2],.691),v));
+ skin(shell,64,12,(u,v)=>join(lining((u*2-1)*backEdge(1,1)[2],1.034),
    canopy(-2.035,(2*u-1)*screenLimit(0),-.037),v));
  skin(paint,52,3,(u,v)=>canopy(-2.035,(2*u-1)*screenLimit(0),-.037*v));
  strip(trim,u=>canopy(-2.035,(2*u-1)*screenLimit(0),-.034),.009,52);
+ // Zinc latch, striker slot and the service access panel below both hand pulls.
  box(trim,[-2.28,.671,0],[.078,.046,.128],.013);
  box(gap,[-2.291,.643,0],[.036,.016,.052],.003);
  box(steel,[-2.287,.641,0],[.012,.016,.016],.004);
- box(gap,[-2.204,.764,-.23],[.045,.066,.195],.02);
- box(shell,[-2.178,.783,-.23],[.016,.027,.192],.01);
- box(trim,[-2.185,.879,.289],[.035,.142,.182],.018);
- box(shell,[-2.161,.885,.289],[.015,.129,.167],.012);
+ box(gap,[-2.24,.714,0],[.021,.048,.103],.011);
+ box(steel,[-2.227,.714,0],[.008,.027,.055],.004);
+ box(trim,[-2.221,.711,0],[.006,.021,.022],.002);
+ const rim=t=>Math.sign(t)*pow(abs(t),.4);
+ strip(gap,u=>{
+  let z=.431*rim(cos(2*PI*u)),y=.862+.028*rim(sin(2*PI*u));
+  let p=lining(z,y);p[0]+=.0012;return p
+ },.0016,120);
+ for(const s of [-1,1]){
+  const grip=(u,v,o=0)=>{
+   const a=2*PI*u;
+   let p=lining(s*.343+.084*v*rim(cos(a)),.789+.022*v*rim(sin(a)));
+   p[0]+=.003+o;return p
+  };
+  skin(gap,52,9,(u,v)=>grip(u,.001+.999*v));
+  strip(trim,u=>grip(u,1.1,.002),.003,56,8);
+  strip(smoke,u=>grip(.55+.4*u,.96,.003),.0018,32)
+ }
  for(let s of [-1,1]){
-  skin(paint,44,8,(u,v)=>join(rearLip(s,u),backEdge(s,u),v));
+  skin(paint,44,8,(u,v)=>join(rearLip(s,u),lining(backEdge(s,u)[2],.691+u*.343),v));
   skin(paint,22,5,(u,v)=>join(deck(s,u),join(backEdge(s,1),canopy(-2.035,s*screenLimit(0),-.037),u),v));
   skin(trim,44,8,(u,v)=>{let [x,y,z]=hatchEdge(u,s);
    return [x,y-.029*sin(PI*v*.68),z-.029*v*s]});
@@ -939,9 +975,11 @@ function hatchTrim(){
   skin(shell,48,6,(u,v)=>{
    let p=inner(u);return join(p,[p[0],p[1]-.022,p[2]+.054*s],v)
   });
-  let surround=t=>{
-   let p=rearLip(s,t);return [-2.258+.122*t,mix(.692,1.036,t),p[2]-.043*s]
-  };
+  const channel=new T.CatmullRomCurve3([
+   [-2.258,.692,.398],[-2.255,.696,.442],[-2.249,.711,.476],[-2.241,.742,.501],
+   [-2.235,.785,.519],[-2.218,.844,.535],[-2.192,.923,.548],[-2.161,.995,.556],[-2.136,1.036,.568]
+  ].map(([x,y,z])=>new T.Vector3(x,y,z*s)));
+  const surround=t=>channel.getPoint(t).toArray();
   skin(paint,52,10,(u,v)=>join(rearLip(s,u),surround(u),v));
   strip(rubber,surround,.011,56,8);
   skin(trim,44,8,(u,v)=>{
@@ -950,9 +988,30 @@ function hatchTrim(){
   });
   skin(paint,24,6,(u,v)=>join(deck(s,u),join(surround(1),inner(0),u),v));
   strip(rubber,u=>join(surround(1),inner(0),u),.011,26,8);
-  box(shell,[-2.156,.832,.628*s],[.148,.339,.149],.03);
-  box(trim,[-2.054,.859,.615*s],[.137,.259,.107],.024);
-  box(shell,[-1.716,.782,.61*s],[.52,.206,.127],.028);
+  // Mould the side liners over both wheel housings, with a clipped pocket
+  // near the sill and a rounded return into the quarter light.
+  const sideLiner=(u,v)=>{
+   const x=mix(-2.177,-1.381,u);
+   const arch=Math.exp(-((x+1.595)**2)/.062);
+   const y=.673+.384*v;
+   const z=.551-.036*arch+.047*smooth((v-.39)/.37)+.021*sin(PI*u)
+    -.041*smooth((v-.81)/.19)-.04*pow(1-u,7);
+   return [x,y,s*z]
+  };
+  skin(matting,49,33,sideLiner);
+  skin(shell,42,9,(u,v)=>join(sideLiner(u,1),[mix(-2.105,-1.386,u),1.032,.706*s],v));
+  strip(trim,u=>sideLiner(u,.997),.006,48);
+  skin(shell,42,8,(u,v)=>join(surround(u),sideLiner(0,u),v));
+  strip(trim,v=>sideLiner(0,v),.0034,37);
+  const slot=(u,v,o=0)=>{
+   const p=sideLiner(.23+.118*v*rim(cos(PI*2*u)),.26+.185*v*rim(sin(PI*2*u)));
+   p[2]-=s*o;return p
+  };
+  skin(trim,36,7,(u,v)=>slot(u,.001+.999*v,.003));
+  strip(shell,u=>slot(u,1,.004),.003,40);
+  for(let j=0;j<5;j++)strip(gap,u=>{
+   let p=sideLiner(.157+.148*u,.179+.042*j);p[2]-=.007*s;return p
+  },.0031,14);
   line(trim,[[-1.897,1.078,.57*s],[-1.894,1.085,.604*s],[-1.884,1.104,.651*s]],.013,12);
   oval(chrome,[-1.899,1.079,.57*s],[.016,.016,.016]);
   box(trim,[-1.147,1.378,.444*s],[.081,.036,.059],.009);
@@ -960,10 +1019,10 @@ function hatchTrim(){
    box(gap,[x,.684,.496*s],[.078,.013,.07],.005);
    line(steel,[[x-.018,.69,.508*s],[x-.018,.698,.482*s],[x+.018,.698,.482*s],[x+.018,.69,.508*s]],.0036,13)
   }
-  box(gap,[-1.892,.87,.565*s],[.115,.055,.04],.011);
-  box(mat("Lampka",0xe6d6af,.5,0,{emissive:0xf3c880,emissiveIntensity:.5}),[-1.893,.869,.544*s],[.09,.035,.006],.0026)
+  box(gap,[-1.892,.909,.586*s],[.115,.055,.04],.011);
+  box(mat("Lampka",0xe6d6af,.5,0,{emissive:0xf3c880,emissiveIntensity:.5}),[-1.893,.909,.563*s],[.09,.035,.006],.0026)
  }
- let thresholdInner=u=>[-2.258,.692,mix(-.413,.413,u)];
+ let thresholdInner=u=>[-2.258,.692,mix(-.398,.398,u)];
  skin(paint,52,8,(u,v)=>join(threshold(u),thresholdInner(u),v));
  strip(rubber,thresholdInner,.011,46,8);
  box(trim,[-2.21,.65,0],[.136,.068,.968],.015);
@@ -980,7 +1039,7 @@ function hatchTrim(){
   box(trim,[-1.888,1.087,s*.608],[.067,.026,.062],.009,[0,0,.33]);
   box(smoke,[-1.898,1.075,s*.587],[.047,.019,.041],.008,[0,0,.33])
  }
- box(matting,[-1.808,.671,0],[.743,.02,1.115],.009);
+ box(matting,[-1.808,.671,0],[.743,.02,1.119],.009);
  for(let s of [-1,1])strip(gap,u=>[-1.456-.704*u,.6816,.532*s],.0014,12);
  box(trim,[-2.12,.682,0],[.045,.005,.129],.002);
  box(gap,[-2.118,.685,0],[.029,.002,.104],.001);

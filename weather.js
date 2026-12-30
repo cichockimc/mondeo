@@ -3,7 +3,7 @@ import {canopy} from './exterior.js';
 
 // Local coordinates of the curved windscreen, in metres, measured up from
 // the scuttle. Both the blade links and their cleared arcs use this mapping.
-const H=1.061, OFFSET=.048;
+const H=1.061, OFFSET=.011;
 const blades=[
   {x:-.615, start:.107, length:.650, sweep:1.495},
   {x:.028, start:.154, length:.475, sweep:1.406}
@@ -58,7 +58,7 @@ function links(root) {
     // of the glass and stays a little above the rubber lip.
     const tip=blade.start+blade.length*.5;
     const arm=t=>point(blade.x+tip*t*c-OFFSET*s*t,
-     -.008+tip*t*s+.063*c*t,.012+.012*Math.sin(t*Math.PI*.58));
+     -.008+tip*t*s+(.015+OFFSET)*c*t,.012+.012*Math.sin(t*Math.PI*.58));
     prev=arm(0);
     rod(prev,point(blade.x,-.008,.026),.013);
     for(let i=1;i<=6;i++){
@@ -142,8 +142,8 @@ function droplets(root,source,uniforms,kind){
   // the outward sweep and the return stroke of the crank.
   float wipe(vec2 p,float center,float inner,float span,float limit) {
    p-=vec2(center,.007);
-   float radius=sqrt(max(.00001,dot(p,p)-.048*.048));
-   float q=(atan(p.y,p.x)-atan(.048,radius))/limit;
+   float radius=sqrt(max(.00001,dot(p,p)-${OFFSET}*${OFFSET}));
+   float q=(atan(p.y,p.x)-atan(${OFFSET},radius))/limit;
    if(radius<inner||radius>inner+span||q<0.||q>1.) return 1.;
    float sector=acos(clamp(1.-2.*q,-1.,1.))*.15915494;
    if(cycles<sector)return 1.;

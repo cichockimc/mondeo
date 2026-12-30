@@ -91,10 +91,10 @@ function archY(x){
  let d=abs(abs(x)-1.425);return d>=.358?bot(x):.315+sqrt(max(0,.358**2-d*d));
 }
 function capHeight(f,z){
- return f?interp(abs(z),[[0,.735],[.3,.731],[.48,.745],[.566,.801],[.72,.831],[.815,.832],[.93,.83]]):interp(abs(z),[[0,1.11],[.58,1.105],[.83,1.091]]);
+ return f?interp(abs(z),[[0,.671],[.285,.671],[.374,.674],[.434,.688],[.513,.753],[.57,.775],[.684,.779],[.772,.805],[.86,.831]]):interp(abs(z),[[0,1.11],[.58,1.105],[.83,1.091]]);
 }
 function endX(f,y){
- return f?interp(y,[[.14,2.222],[.2,2.272],[.255,2.299],[.45,2.345],[.493,2.35],[.57,2.34],[.69,2.307],[.81,2.22],[.88,2.16]]):
+ return f?interp(y,[[.14,2.224],[.193,2.278],[.256,2.296],[.424,2.343],[.491,2.35],[.557,2.336],[.635,2.296],[.705,2.237],[.76,2.173],[.829,2.078]]):
  interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.349],[.324,-2.38],[.411,-2.411],[.438,-2.414],
  [.45,-2.42],[.522,-2.428],[.602,-2.421],[.635,-2.412],[.648,-2.395],[.653,-2.382],[.675,-2.375],[.841,-2.36],[.866,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.34],[1.11,-2.365]]);
 }
@@ -130,13 +130,25 @@ function sheet() {
   }
   strip(trim,u=>side(mix(-1.048,1.048,u),mix(.217,.216,u),s),.0025);
  }
+ const noseSegments=224;
+ let noseNormals;
  for(let f of [false,true]){
   let x=f?F:B;
-  skin(paint,f?128:244,f?90:154,(u,v)=>{
+  const panel=skin(paint,f?noseSegments:244,f?130:154,(u,v)=>{
    let t=sin((u-.5)*PI),yt=capHeight(f,t*width(x,topEdge(x)));
-   let y=mix(bot(x)+(f?-.037:-.051)*(1-t*t),mix(yt,topEdge(x),pow(t,24)),v);
+   let y=mix(bot(x)+(f?-.055:-.051)*(1-t*t),mix(yt,topEdge(x),pow(t,24)),v);
    return cap(f,t*width(x,y),y);
-  },!f,f?"Body":"Body.Rear")
+  },!f,f?"Body":"Body.Rear");
+  // Keep the die's original normals on the visible perimeter. Only the
+  // hidden vertices fold back into the recess, beneath the lamp or trim.
+  if(f){
+   noseNormals=panel.geometry.attributes.normal;
+   const p=panel.geometry.attributes.position;
+   for(let i=0;i<p.count;i++){
+    const y=p.getY(i),z=p.getZ(i),d=frontPocket(abs(z)/width(F,y),y);
+    if(d>0)p.setXYZ(i,...cap(true,z,y,-d))
+   }
+  }
  }
  // Bonnet and the short sheet metal return below the rear screen.
  for(let f of [true,false]){
@@ -145,12 +157,41 @@ function sheet() {
    let t=2*u-1,y=mix(capHeight(f,t*width(x,topEdge(x))),topEdge(x),pow(t,24)),z=t*width(x,y);
    let p=cap(f,z,y),x1=mix(x0,x,v),w=width(x1,topEdge(x1)),r=1-t*t;
    let c=f?.019:.017;
-   let h=mix(topEdge(x0)+c*r,p[1],v)+r*(f?.051:.009)*sin(v*PI);
-   let ridge=f?interp(abs(t),[[0,0],[.49,0],[.587,.008],[.62,.014],[.67,.006],[.79,.004],[1,0]])*sin(PI*v):0;
-   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,topEdge(x1),pow(t,12))+ridge,mix(t*w,z,v**3)];
+   let h=mix(topEdge(x0)+c*r,p[1],v)+r*(f?.047:.009)*sin(v*PI);
+   let ridge=f?interp(abs(t),[[0,0],[.512,0],[.617,-.001],[.654,.003],[.685,.012],[.713,.007],[.802,.004],[1,0]])*sin(PI*v):0;
+   // Keep the full-height wing at |t|=1 and meet the nose at v=1.
+   const shoulder=topEdge(x1)-(f?(topEdge(x)-p[1])*v:0);
+   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,shoulder,pow(t,12))+ridge,mix(t*w,z,v**3)];
   };
-  skin(paint,96,48,surface,f,f?"Body":"Body.Rear");
-  if(f)for(let s of [-1,1])strip(gap,u=>surface(.5+s*(.458-.065*u),u),.00295,60);
+  if(f){
+   // Match the two grids exactly at the leading edge, including the rolled
+   // shoulder above the headlamp. Blend the normals through the radius.
+   const hood=skin(paint,noseSegments,48,(u,v)=>surface(.5+.5*sin((u-.5)*PI),v),true,"Body");
+   const hoodNormals=hood.geometry.attributes.normal;
+   const b=new T.Vector3(),c=new T.Vector3(),stride=noseSegments+1;
+   for(let i=0;i<stride;i++){
+    const k=noseNormals.count-stride+i,l=hoodNormals.count-stride+i;
+    b.fromBufferAttribute(noseNormals,k).add(c.fromBufferAttribute(hoodNormals,l)).normalize();
+    const smooth=(buffer,index,r)=>{
+     for(let j=0;j<r;j++){
+      const p=index-j*stride;
+      c.fromBufferAttribute(buffer,p).lerp(b,(1-j/r)**2).normalize();
+      buffer.setXYZ(p,c.x,c.y,c.z)
+     }
+    };
+    smooth(hoodNormals,l,5);smooth(noseNormals,k,8)
+   }
+  }else skin(paint,96,48,surface,false,"Body.Rear");
+  if(f)for(let s of [-1,1]){
+   // Keep a single station where the bonnet shut line meets the lamp rim.
+   const joint=u=>surface(.5+s*mix(.481,bonnetStation/2,u**1.42),u);
+   strip(gap,joint,.00235,72);
+   const y0=joint(1)[1],y1=lightUpper(footFromWidth(bonnetStation));
+   strip(gap,v=>{const y=mix(y0,y1,v);return cap(true,s*bonnetStation*width(F,y),y,.001+.006*v)},.0024,12);
+   const [x,y,z]=surface(.5+s*.222,.056);
+   oval(rubber,[x,y+.003,z],[.019,.008,.011],[0,0,-.083]);
+   oval(jet,[x-.005,y+.008,z],[.014,.006,.009],[0,0,-.132])
+  }
  }
  part="Floor";box(trim,[.058,.235,0],[3.735,.072,1.33],.027);
  for(let [x,d] of [[0,2.12],[1.936,.302],[-1.962,.349]])box(trim,[x,x<0?.379:.293,0],[d,.123,x<0?1.304:1.501],.035);
@@ -260,8 +301,11 @@ function greenhouse(){
  box(mirror,[.109,1.294,-.006],[.007,.068,.242],.003,[0,-.145,.055]);
  for(let j=0;j<2;j++){
   part="WiperFront"+j;
-  let arm=u=>canopy(.848-.01*sin(PI*u),mix(j?.22:-.606,j?.79:.165,u),.009);
-  strip(trim,arm,.007,44);line(trim,[canopy(.899,j?.03:-.745,.009),arm(.26),arm(.5)],.008)
+  const blade=(z,lift)=>{const x=.877;return canopy(x,z/rail(x),lift)};
+  const arm=u=>blade(mix(j?.182:-.508,j?.657:.142,u),.008);
+  strip(trim,arm,.0068,32);
+  strip(trim,u=>{const x=mix(.897,.877,u);return canopy(x,mix(j?.028:-.615,arm(.5)[2],u)/rail(x),.012+.009*u)},.0069,20);
+  strip(trim,u=>blade(mix(arm(.442)[2],arm(.558)[2],u),.017),.0115,12);
  }
  part="Tailgate";
  const arm=(u,o=.012)=>canopy(-1.914+.046*u+.009*sin(PI*u),mix(.201,.776,u),o);
@@ -321,81 +365,186 @@ function badge(f,y,r) {
  let b=add(new T.CircleGeometry(r*.935,64),medallion());b.rotation.y=PI/2*s;
  b.scale.y=.411;b.position.set(x+s*.014,y,0)
 }
+// The grille, light bowls and body stampings share the same boundary functions.
+// Recesses make space behind the clear lenses for the reflectors and bulb caps.
+const bonnetStation=.844;
+const widthFromFoot=u=>.998-.511*(1-u)**1.68;
+const footFromWidth=t=>1-pow(max(0,(.998-t)/.511),1/1.68);
+const lightUpper=u=>interp(u,[[0,.566],[.063,.637],[.14,.721],[.18,.748],[.24,.754],[.50,.754],[.79,.762],[.93,.764],[1,.755]]);
+const lightLower=u=>.562+.088*(1-(1-u)**1.54);
+const mouthWidth=(top,v)=>top?
+ .315+.080*v-.046*(1-v)**18-.004*v**16:
+ .513-.097*v-.013*v**4-.047*v**20-.01*(1-v)**18;
+function frontPocket(t,y){
+ const z=t*width(F,y);
+ const mouth=(top,v)=>{
+  if(v<0||v>1)return 0;
+  const half=mouthWidth(top,v);
+  return .038*clamp(50*(half-z))*clamp(12*min(v,1-v))
+ };
+ const u=clamp(footFromWidth(t));
+ const lamp=.054*clamp((t-.487)*25)*clamp(15*(1-u))*
+   clamp(38*min(y-lightLower(u),lightUpper(u)-y));
+ let fogPocket=0;
+ if(z>.535&&z<.85&&y>.23&&y<.47){
+  let u=clamp((z-.596)/.215),v;
+  for(let i=0;i<3;i++){
+   v=(y-.272-.043*u)/(.085+.043*u);
+   u=(z-.604+.035*v)/(.172+.095*v)
+  }
+  fogPocket=.055*clamp(13*min(u+.116,v,1-u,1-v));
+ }
+ return max(lamp,fogPocket,mouth(true,(y-.505)/.132),mouth(false,(y-.211)/.243))
+}
+const gridPlastic=mat('Żebra wlotów',0x30383e,.47,.17);
+const aperture=mat('Wnęka wlotu',0x08090b,.78,0);
+const reflector=mat('Lustro odbłyśnika',0xc1c8cc,.145,.88);
+const bright=mat('Fasety',0xced4d5,.244,.6);
+const glassFront=mat('Klosz czołowy',0xb3c1c7,.124,.5,{transparent:true,depthWrite:false,opacity:.138});
 function grilles(){
  part="Grille";
- for(let upper of [true,false]){
-  let map=(u,v,o=.007)=>{
-   let y=(upper?(.531+.171*v):(.206+.249*v))+.009*(2*u-1)**2;
-   let w=upper?.37+.091*v-.035*max(0,1-v*5)**2:.588-.089*v-.034*v**7;
-   return cap(true,w*(2*u-1),y,o)
+ for(const upper of [true,false]){
+  const station=(z,v,d=0)=>{
+   const y=upper?.505+.132*v+.009*(z/.396)**2*(1-v):
+     .211+.243*v+.014*(z/.512)**2*(1-v);
+   return cap(true,z,y,d)
   };
-  skin(gap,58,18,map);frame(map,trim,.01);
-  let n=upper?18:17;
-  for(let i=1;i<n;i++)strip(trim,v=>map(i/n,v,.012),.004,12);
-  for(let i=1;i<(upper?6:5);i++){
-   let v=i/(upper?6:5);
-   strip(trim,u=>map(u,v,.013),.0062,34);
-   strip(smoke,u=>map(u,v+.011,.016),.0021,34)
+  const map=(u,v,d=0)=>station((2*u-1)*mouthWidth(upper,v),v,d);
+  const back=(u,v)=>map(u,v,.002-.034*clamp(10*min(u,v,1-u,1-v)));
+  skin(aperture,80,32,back);
+  for(const k of [0,1]){
+   skin(trim,36,3,(v,t)=>map(k,v,.006-.032*t),Boolean(k));
+   skin(trim,52,3,(u,t)=>map(u,k,.006-.032*t),!k);
+  }
+  // Vertical dividers are cut to the sloping ends of the opening. The plate
+  // carrier occupies the upper third of the intake below the bumper bar.
+  const limit=upper?1:.72;
+  for(let i=-8;i<=8;i++){
+   const z=i*(upper?.042:.062);
+   let lo=0,hi=limit;
+   if(upper)while(lo<1&&mouthWidth(true,lo)<abs(z)+.004)lo+=.01;
+   else while(hi>0&&mouthWidth(false,hi)<abs(z)+.004)hi-=.01;
+   if(hi<=lo)continue;
+   const at=(v,d)=>station(z,mix(lo,hi,v),d);
+   skin(trim,15,2,(v,t)=>at(v,mix(-.029,.004,t)));
+   strip(gridPlastic,v=>at(v,.0035),upper?.0024:.0027,16,5);
+  }
+  for(let i=1;i<6;i++){
+   const v=limit*i/6;
+   skin(trim,38,2,(u,t)=>map(u,v,mix(-.026,.008,t)));
+   strip(gridPlastic,u=>map(u,v,.008),upper?.0028:.0032,36,6);
   }
   if(upper){
-   frame((u,v)=>map(u,v,.016),chrome,.006);
-   skin(chrome,60,5,(u,v)=>cap(true,(u-.5)*(.951+.02*v),.704+.028*v+.008*(2*u-1)**2,.018+.005*sin(PI*v)));
-   strip(trim,u=>cap(true,mix(-.475,.475,u),.733+.008*(2*u-1)**2,.015),.0028)
+   frame((u,v)=>map(u,v,.006),trim,.0068);
+   frame((u,v)=>map(u,v,.011),steel,.0052);
+   frame((u,v)=>map(u,v,.0145),chrome,.003);
+   const blade=(u,v)=>cap(true,(2*u-1)*(.397+.007*v),.638+.031*v+.001*sin(PI*u),.008+.004*sin(PI*v));
+   skin(chrome,54,5,blade);
+   strip(steel,u=>blade(u,.07),.003,48);
+   strip(trim,u=>blade(u,1),.0016,48)
   }else{
-   let p=(u,v)=>cap(true,mix(-.511,.511,u),.367+.089*v,.018);
-   skin(trim,45,4,p);
-   strip(trim,u=>cap(true,mix(-.611,.611,u),.18+.023*(2*u-1)**2,.007),.011,60);
+   skin(trim,56,8,(u,v)=>map(u,.717+.283*v,.004));
+   strip(gridPlastic,u=>map(u,.722,.007),.0034,44);
+   frame((u,v)=>map(u,v,.002),trim,.0065);
+   frame((u,v)=>map(u,v,.007),gridPlastic,.0025);
+   strip(steel,u=>map(u,0,.008),.0028,56);
   }
  }
- badge(true,.621,.102);
+ badge(true,.571,.086);
  const tab=plate();tab.position.set(2.362,.383,0);root.add(tab);
  box(trim,[2.34,.383,0],[.042,.127,.533],.009);
- strip(gap,u=>cap(true,mix(-.514,.514,u),.705+.008*(2*u-1)**2,.002),.003,54)
+ const eye=(u,v,d)=>cap(true,.504+.024*v*cos(2*PI*u),.411+.024*v*sin(2*PI*u),d);
+ skin(paint,40,3,(u,v)=>eye(u,mix(.002,1,v),.002));
+ strip(trim,u=>eye(u,1,.0021),.0013,44);
+ strip(paint,u=>eye(u,.91,.003),.001,44);
+}
+// Smooth, dissimilar reflector wells. Each well has its own recessed emitter,
+// then polished facets with vertical flutes and a collar behind the outer lens.
+function well(point,bulb,depth,rim){
+ const ring=(u,v,d)=>point(v*cos(u*PI*2),v*sin(u*PI*2),d);
+ const bowl=v=>depth+(rim-depth)*v*v;
+ skin(steel,42,3,(u,v)=>ring(u,mix(.94,1.045,v),rim-.001));
+ skin(reflector,54,11,(u,v)=>ring(u,mix(.14,1,v),bowl(mix(.14,1,v))));
+ for(let i=-5;i<=5;i++){
+  // Light is redirected by shallow offset facets, widest at the centre.
+  skin(i%2===0?reflector:chrome,14,4,(u,v)=>{
+   const x=(i+v-.5)*.172,y=(u*2-1)*sqrt(.975-x*x);
+   return point(x,y,bowl(sqrt(x*x+y*y))+.0007+v*(1-v)*(.005+.003*cos(6*PI*u+i)))
+  })
+ }
+ strip(chrome,u=>ring(u,.991,rim+.001),.00225,48,6);
+ skin(bulb,56,12,(u,v)=>{
+  const t=mix(.005,.52,v);
+  return ring(u,t,bowl(t)+.005+(.0014*cos(14*PI*u)+.0009*sin(26*PI*u+v))*v)
+ });
+ strip(smoke,u=>ring(u,.182,depth+.011),.0012,30);
+ skin(smoke,36,5,(u,v)=>ring(u,mix(.002,.177,v),depth+.018-.006*v*v));
+ strip(steel,u=>ring(u,.148,depth+.014),.001,32);
 }
 function headlamp(s) {
  part="Headlamp";
- let amber=signal[s>0?1:0];
- function L(u,v,o=.007){
-  let t=1-(1-u)**1.77;
-  let low=.572+.086*t+.018*t*t;
-  let high=interp(u,[[0,.587],[.155,.735],[.35,.788],[.56,.802],[.88,.809],[1,.803]]);
-  let y=mix(low,high,v),k=.552+.433*t+.014*v;
-  let a=cap(true,s*k*width(F,y),y,o);
-  return a
- }
- skin(chrome,68,16,L);frame(L,gap,.0065);frame((u,v)=>L(u,v,.016),steel,.0026);
- for(let i=1;i<5;i++)strip(rib,u=>L(.025+u*.86,i*.028,.017),.0012,48);
- strip(smoke,u=>L(.075+.85*u,.175,.018),.0024,48);
- for(let [x,y,rx,ry,m] of [[.222,.505,.103,.347,high],[.487,.529,.138,.404,low]]){
-  let p=(u,v,o=.023,a=1)=>L(x+a*rx*v*cos(u*PI*2),y+a*ry*v*(sin(u*PI*2)-.22*cos(u*PI*2)),o);
-  skin(smoke,44,4,(u,v)=>p(u,.001+.999*v,.020,1.078));
-  skin(m,48,8,(u,v)=>p(u,.001+.999*v,.021+.005*v*v));
-  for(let [a,r,m] of [[1,.0045,chrome],[.9,.0017,rib],[.39,.003,steel]])strip(m,u=>p(u,1,.027,a),r,48);
-  for(let j=0;j<20;j++)strip(chrome,v=>p(j/20,.46+.4*v,.026),.00095,6,4);
-  skin(chrome,28,6,(u,v)=>p(u,.001+v*.302,.029+.006*(1-v)));
-  strip(m,u=>p(u,1,.033,.263),.003,32)
- }
- skin(pos,12,3,(u,v)=>L(.12+u*.118,.136+v*.074,.027));
- skin(rib,26,6,(u,v)=>L(.68+u*.296,.18+v*.671,.021));
- skin(amber,30,6,(u,v)=>L(.708+u*.273,.421+.22*v+.115*u,.025));
- for(let i=0;i<21;i++)strip(chrome,v=>L(.691+i*.014,.229+v*.622,.026),.0013,6);
- strip(steel,v=>L(.676-.049*(v-.5),v,.024),.004,16);
- skin(lens,54,10,(u,v)=>L(u,v,.029+.012*sin(PI*v)));
- strip(gap,u=>L(u,1,.014),.004,60);
- let fogpanel=(u,v,o=.01)=>{
-  let y=.283+.024*u+.072*v+.043*u*v;
-  return cap(true,s*(.762+.21*u-.044*v*(1-u))*width(F,y),y,o)
+ const amber=signal[s>0?1:0];
+ const L=(u,v,d=.003)=>{
+  const y=mix(lightLower(u),lightUpper(u),v);
+  return cap(true,s*widthFromFoot(u)*width(F,y),y,d)
  };
- skin(steel,40,7,fogpanel);frame(fogpanel,trim,.007);
- skin(fog,36,7,(u,v)=>fogpanel(.061+u*.864,.111+.78*v,.014));
- for(let i=0;i<5;i++)strip(chrome,u=>fogpanel(.047+.906*u,.153+i*.149,.018),.0014,32);
- skin(lens,28,7,(u,v)=>fogpanel(u,v,.022));
- let arc=(u,v)=>side(.928+.212*u,belt(.928+.212*u)+(.017*v-.017)*(.1+.9*sin(u*PI)**.4),s,.006);
- skin(chrome,25,4,(u,v)=>arc(u,v*2));frame((u,v)=>arc(u,v*2),smoke,.002);
- skin(amber,20,3,(u,v)=>arc(.05+.598*u,.37+v*1.28));
- let lower=L(1,0,.009);
- strip(gap,u=>side(mix(1.736,F,u),mix(.539,.635,u),s,.001),.0025);
- line(gap,[side(F,.635,s,.001),cap(true,s*width(F,.656)*.994,.656,.001),lower],.0025,15);
+ const edge=(u,v)=>clamp(12*min(u,v,1-u,1-v));
+ skin(smoke,66,22,(u,v)=>L(u,v,.002-.034*edge(u,v)));
+ skin(reflector,62,20,(u,v)=>L(.021+.957*u,.039+.921*v,.003-.029*edge(u,v)));
+ frame((u,v)=>L(u,v,.005),gap,.0045);
+ frame((u,v)=>L(u,v,.008),rubber,.0026);
+ // A small high-beam chamber sits in the inner wedge. The main reflector
+ // has a broad shoulder on its outside edge, next to the turn signal.
+ well((x,y,d)=>L(.174+.090*x,.393+.253*y-.058*x,d),high,-.017,.003);
+ well((x,y,d)=>L(.421+.156*x+.018*x*x,.520+.35*y-.044*x,d),low,-.024,.004);
+ const pilot=(u,v)=>L(.065+.049*u,.12+.105*v,.009);
+ skin(pos,9,4,pilot);
+ for(let i=0;i<3;i++)strip(bright,u=>L(.04+.878*u,.057+i*.023,.007-.001*i),.00086,48,5);
+ const outer=(u,v,d)=>L(.615+.343*u+.031*v,.125+.79*v,d);
+ skin(bright,28,8,(u,v)=>outer(u,v,.005));
+ strip(steel,v=>outer(0,v,.008),.0027,20);
+ skin(amber,28,7,(u,v)=>outer(.135+.805*u,.312+.125*u+.294*v,.009));
+ for(let i=1;i<26;i++)strip(reflector,v=>outer(i/26,v,.011),.00068,5,4);
+ for(let i=1;i<=2;i++)strip(chrome,u=>outer(.016+.96*u,.1*i,.012),.001,23);
+ skin(glassFront,66,18,(u,v)=>L(u,v,.011+.014*sin(PI*u)*sin(PI*v)));
+ const h=.063;
+ strip(gap,u=>cap(true,s*mix(.394,widthFromFoot(h)*width(F,.637),u),.637,.005),.0031,16);
+ // Meet the arch on the rolled edge of the wheel opening.
+ const y=lightLower(1);
+ const endX=1.425+sqrt(.358**2-(.544-.315)**2);
+ strip(gap,u=>cap(true,s*mix(.998,1,u*(2-u))*width(F,y),y,.003),.0022,14);
+ strip(gap,u=>side(mix(F,endX,u),mix(y,.544,u),s,.0016),.0023,30);
+ fogLamp(s);
+ const repeat=(u,v,d=.004)=>{
+  const x=1.112-.17*u,dy=.021*interp(u,[[0,.37],[.075,.84],[.19,.99],[.82,.99],[.958,.91],[1,.46]]);
+  return side(x,belt(x)-.029-.006*(1-u)+(2*v-1)*dy,s,d)
+ };
+ skin(smoke,32,6,repeat);frame(repeat,rubber,.0017);
+ skin(chrome,32,5,(u,v)=>repeat(.02+.96*u,.07+.86*v,.0065));
+ skin(amber,22,4,(u,v)=>repeat(.415+.516*u,.28+.475*v,.009));
+ for(let j=1;j<4;j++)strip(steel,u=>repeat(.055+.331*u,.16+j*.163,.008),.001,14,4);
+ skin(glassFront,31,5,(u,v)=>repeat(u,v,.007+.007*sin(v*PI)));
+}
+function fogLamp(s){
+ const base=(u,v,d=.003)=>{
+  const y=.272+.043*u+.085*v+.043*u*v;
+  const z=mix(.604-.035*v,.776+.060*v,u)+.017*(1-v)**7*((1-u)**8-u**9);
+  return cap(true,s*z,y,d)
+ };
+ const inset=(u,v,d=-.016)=>base(.054+.898*u,.105+.808*v,d);
+ skin(paint,60,25,(u,v)=>{
+  const t=-.13+1.13*u;
+  return base(t,v,.001-.033*clamp(6.5*u)*clamp(12*(1-u))*clamp(8*v)*clamp(12*(1-v)))
+ });
+ skin(trim,41,9,(u,v)=>inset(u,v,-.024));
+ frame(inset,rubber,.005);
+ const face=(u,v,d=-.013)=>inset(.033+.936*u,.068+.869*v,d);
+ skin(steel,36,9,(u,v)=>face(u,v,-.021));
+ well((x,y,d)=>face(.307+.192*x,.512+.426*y-.04*x,d),fog,-.019,-.004);
+ for(let i=1;i<8;i++)strip(bright,u=>face(.54+.43*u,.076+.103*i,-.009),.0015,18,5);
+ strip(chrome,u=>face(u,1,-.009),.002,26);
+ skin(glassFront,36,8,(u,v)=>face(u,v,-.005+.008*sin(PI*v)*sin(PI*u)));
+ strip(gap,u=>base(mix(-.13,.962,u),1,.004),.0021,28)
 }
 
 // Coordinates shared by the reflector stack, the lens and the quarter-panel seam.

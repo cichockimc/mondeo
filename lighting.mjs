@@ -76,13 +76,13 @@ export function makeLighting(car,scene){
     pool('high',8.53,s*.62,12.55,5.35,0xffefd2,.48);
     pool('fog',4.79,s*1.04,5.34,5.05,0xffd699,.41);
     pool(turn,2.27,s*.965,1.85,1.42,0xff820c,.37);
-    glow('park',2.314,.623,s*.589,.175,0xffdea5,.36,front);
-    glow('drl',2.185,.725,s*.751,.324,0xffdea8,.56,front);
-    glow('low',2.185,.725,s*.751,.595,0xffeaba,.95,front);
-    glow('high',2.286,.684,s*.625,.89,0xffefd5,1.04,front);
-    glow('fog',2.202,.341,s*.71,.408,0xffd599,.72,front);
-    glow(turn,2.028,.743,s*.855,.3,0xff950c,.97,[.76,0,s*.63]);
-    glow(turn,1.002,.844,s*.925,.144,0xff940c,.82,[.1,0,s]);
+    glow('park',2.316,.590,s*.487,.175,0xffdea5,.36,front);
+    glow('drl',2.164,.689,s*.701,.324,0xffdea8,.56,front);
+    glow('low',2.164,.689,s*.701,.595,0xffeaba,.95,front);
+    glow('high',2.273,.644,s*.536,.89,0xffefd5,1.04,front);
+    glow('fog',2.218,.335,s*.661,.408,0xffd599,.72,front);
+    glow(turn,1.973,.709,s*.861,.3,0xff950c,.97,[.76,0,s*.63]);
+    glow(turn,0.998,.815,s*.931,.144,0xff940c,.82,[.1,0,s]);
     // The outer brake/indicator units stay on the quarter panels.
     pool('park',-2.54,s*.675,1.76,1.34,0xff0704,.13);
     pool('brake',-2.84,s*.713,2.28,1.56,0xff0402,.5);

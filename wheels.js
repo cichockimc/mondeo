@@ -166,8 +166,8 @@ function wheelTrim() {
         const [r,z,cut,depth,ao] = rows[i], fit=Math.min(1,depth/12);
         const f=t+fit*(curve[Math.round(t*(curve.length-1))]-t);
         const a=start+cut+(step-2*cut)*f, s=Math.min(f,1-f);
-        const edge=Math.exp(-s*21);
-        return [r,a,z-depth*edge,ao*(1-.48*edge*Math.min(1,depth/12))];
+        const edge=Math.exp(-s*16);
+        return [r,a,z-1.32*depth*edge,ao*(1-.81*edge*Math.min(1,depth/12))];
       });
     }
   }
@@ -209,11 +209,14 @@ export function wheels(parent) {
   const [rubber, compound] = tyre();
   mesh(assembly,'215/55 R16', rubber, compound);
   const steel = patches();
-  steel.lathe([[.01,45,.48],[73,45,.63],[111,74,.61],[129,73,.48],[146,66,.18],[169,62,.16],
-    [178,63,.64],[185,74,.57],[198,75,.3],[201,84,.32],[210,89,.6],[214,89,.69],
+  // Dished steel face behind the cover. The ventilation band is in deep shade.
+  steel.lathe([[.01,45,.36],[73,45,.45],[86,57,.49],[97,71,.75],[105,75,.88],
+    [113,76,.85],[119,74,.7],[126,68,.43],[130,64,.24],[132,56,.07],
+    [138,52,.04],[151,51,.03],[164,53,.04],[168,58,.11],[172,67,.32],
+    [177,73,.57],[183,74,.67],[192,73,.47],[198,75,.24],[201,84,.32],[210,89,.6],[214,89,.69],
     [214,82],[203,79],[203,-79],[214,-86],[213,-89],[202,-87],[196,-75],[196,44],[178,50],[93,25],[.01,25]]);
-  mesh(assembly,'6.5J × 16',steel.finish(),material(0x303137,.46,.51,{vertexColors:true,side:T.DoubleSide}));
-  mesh(assembly,'Ford 7S71-1130-BF',wheelTrim(),material(0xcbd0d7,.37,.34,{vertexColors:true,side:T.DoubleSide}));
+  mesh(assembly,'6.5J × 16',steel.finish(),material(0x404244,.47,.52,{vertexColors:true,side:T.DoubleSide}));
+  mesh(assembly,'Ford 7S71-1130-BF',wheelTrim(),material(0x92989e,.47,.45,{vertexColors:true,side:T.DoubleSide}));
   mesh(assembly,'Ford centre',new T.CircleGeometry(.0275,48),medallion()).position.z=.1065;
   for (const x of [-1.425,1.425]) for (const side of [-1,1]) {
     const wheel = assembly.clone();

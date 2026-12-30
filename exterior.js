@@ -17,8 +17,8 @@ export const paint=mat("Sea Grey",0x545c63,.235,.62);
 const trim=mat("Tworzywo",0x16181a,.51,.08),gap=mat("Szczelina",0x080a0c,.83,0),jet=mat("Czerń",0x0a0e12,.22,.34),
  steel=mat("Satyna",0xb5b8b9,.28,.7),chrome=mat("Chrom",0xdfe2e4,.137,.92),liner=mat("Podsufitka",0xb3b1a8,.92,0),
  glass=mat("Szkło",0x243b44,.136,.4,{transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide}),
- glass2=glass.clone(),rubber=mat("Uszczelka",0x14171b,.46),
- mirror=mat("Lusterko",0xb9c8cf,.09,1);
+ glass2=glass.clone(),sideGlass=mat("Szkło boczne",0x111f23,.23,.26,{transparent:true,opacity:.73,depthWrite:false}),rubber=mat("Uszczelka",0x14171b,.46),
+ mirror=mat("Lusterko",0x9baeb6,.13,.81);
 glass2.name="Szkło tylne";glass2.opacity=.61;glass2.envMapIntensity=.24;
 export const bulbs={};
 function light(name,c,l,r=.24,m=.4){
@@ -73,6 +73,17 @@ const topEdge=x=>interp(x,[[B,1.091],[-1.78,1.087],[-1.52,1.069],[-1,1.052],[-.2
 const belt=x=>topEdge(x)-interp(x,[[B,.087],[-1.72,.104],[-.25,.093],[.86,.094],[1.45,.087],[F,.09]]);
 const bot=x=>interp(x,[[B,.314],[-1.86,.269],[-1.42,.232],[-.97,.218],[.88,.216],[1.425,.224],[F,.224]]);
 const swell=(x,y)=>Math.hypot(abs(x)-1.425,max(0,y-.316));
+const ease=x=>clamp(x)**2*(3-2*clamp(x));
+const doorHandles=[-1.022,.006];
+const gripY=x=>belt(x)-.055;
+function handPocket(x,y){
+ if(y<.70||y>.967)return 0;
+ let c=x<-.51?doorHandles[0]:doorHandles[1];
+ let dx=(x-c-.011)/.081;
+ if(abs(dx)>1)return 0;
+ let dy=(y-gripY(x)+.003)/.056;
+ return .022*ease(1-dx*dx-dy*dy);
+}
 function width(x,y) {
  let h=topEdge(x),l=belt(x),q=(y-bot(x))/(l-bot(x)),d=swell(x,y);
  let mid=interp(x,[[B,.842],[-1.96,.851],[-1.84,.862],[-1.43,.897],[-1,.902],[-.35,.906],[.64,.91],[1.4,.906],[F,.864]]);
@@ -83,8 +94,27 @@ function width(x,y) {
   const roll=interp(y,[[.26,-.077],[.325,-.048],[.406,-.028],[.443,-.02],[.54,-.009],[.72,.002],[.86,.001],[1,0]]);
   base=mix(base,roll,clamp((-1.79-x)/.22)*clamp((1.012-y)/.075))
  }
- let w=mix(mid+base,.94-.035*clamp((.463-y)/.243),interp(d,[[.346,1],[.37,.989],[.45,.34],[.491,.055],[.514,0],[1,0]])*clamp((x-B)/.21)*clamp((F-x)/.21));
- return min(.940,w);
+ // Keep the front and rear junctions on the bumper profiles.
+ let body=mid+base;
+ if(y<=l){
+  // A shallow crown above the pressed lower crease, raked runouts by the arches.
+  let crease=.408-.026*x;
+  let shift=(crease-y)*.53;
+  let ends=ease((x+1.002+shift)/.116)*ease((.938-x+shift)/.091);
+  let panel=interp(q,[[0,-.062],[.044,-.03],[.08,-.019],[.17,-.018],[.31,-.008],
+    [.53,.005],[.77,.01],[.917,.006],[.978,.002],[1,0]]);
+  let inset=.016*ease((crease+.012-y)/.046)*ease((y-.24)/.106);
+  let extent=ease((1.27-abs(x))/.32);
+  body=mid+mix(base,panel,extent)-inset*ends;
+ }
+ // Keep a nearly straight chamfer between the wheel opening and the outer fold.
+ let lip=.94109-.037*ease((.478-y)/.26);
+ if(d>=.62)return body-handPocket(x,y);
+ let shoulder=interp(d,[[.355,1],[.37,.925],[.415,.657],[.459,.386],[.48,.242],
+    [.488,.174],[.506,.127],[.573,.032],[.62,0],[1,0]]);
+ let rollOff=ease((x-B)/.21)*ease((F-x)/.21);
+ let w=mix(body,lip,shoulder*rollOff);
+ return min(.94109,w)-handPocket(x,y);
 }
 function side(x,y,s,off=0){return [x,y,(width(x,y)+off)*s]}
 function archY(x){
@@ -113,9 +143,16 @@ function sheet() {
  for(let s of [-1,1]){
   let X=[B,-1.783,-1.067,1.067,1.783,F];
   for(let n=0;n<5;n++){
-   let xx=u=>n%2?mix(X[n],X[n+1],.5-.5*cos(PI*u)):mix(X[n],X[n+1],u);
-   for(let j=0;j<2;j++)skin(paint,n===2?87:56,j?12:48,(u,v)=>{
-    let x=xx(u),y=j?mix(belt(x),topEdge(x),v):mix(n%2?archY(x):bot(x),belt(x),v);
+   // Spend the close-spaced stations on the two finger pockets.
+   let stations=[[0,-1.067],[27,-.904],[64,-.092],[98,.11],[143,1.067]];
+   let xx=u=>n===2?interp(u*143,stations,false):
+    n%2?mix(X[n],X[n+1],.5-.5*cos(PI*u)):mix(X[n],X[n+1],u);
+   let columns=n===2?143:n%2?64:n===0?27:12;
+   for(let j=0;j<2;j++)skin(paint,columns,j?12:(n===2?64:48),(u,v)=>{
+    let x=xx(u),b=belt(x);
+    let lo=n%2?.315+.358*sin(PI*u):bot(x);
+    let row=n!==2?v:v<=.6875?v*.80/.6875:.8+(v-.6875)*.2/.3125;
+    let y=j?mix(b,topEdge(x),v):mix(lo,b,row);
     return side(x,y,s)
    },s<0);
   }
@@ -213,6 +250,60 @@ function windowPt(x,h,s,o=0){
 }
 const wLow=x=>topEdge(x)+interp(x,[[-1.56,.081],[-1.46,.04],[-1.27,.015],[-1.07,.011],[-.23,.011],[.68,.01],[.805,.009]]);
 const wHigh=x=>archRoof(x)-interp(x,[[-1.56,.072],[-1.475,.065],[-.66,.043],[-.13,.042],[.14,.047],[.67,.062],[.805,.072]]);
+function doorGrip(x,s){
+ // Elongated painted bow over the dished door skin. Each foot has a dark gasket.
+ const foot=(dx,offset=0)=>{let X=x+dx,Y=gripY(X);return side(X,Y,s,offset)};
+ const slope=Math.atan2(gripY(x+.1)-gripY(x-.1),.2);
+ for(let dir of [-1,1]){
+  const off=dir*.091,w=dir<0?.049:.04;
+  oval(gap,foot(off,.002),[w*.64,.021,.006],[0,0,slope]);
+  box(paint,foot(off,.01),[w,.036,.031],.013,[0,0,slope]);
+ }
+ const handle=(u,v)=>{
+  let a=2*PI*v,X=x+mix(-.071,.106,u),swell=sin(PI*u);
+  let y=gripY(X)+.002*swell+.0165*cos(a)*(.88+.12*swell);
+  let z=width(X,y)+handPocket(X,y)+.016+.017*swell**.72+.012*sin(a);
+  return [X,y,z*s]
+ };
+ skin(paint,32,14,handle,s<0);
+ for(let k of [0,1]){
+  let [cx,cy,cz]=handle(k,0),[,ey,ez]=handle(k,.5);
+  let centerY=(cy+ey)/2,centerZ=(cz+ez)/2;
+  skin(paint,14,1,(u,v)=>v?[cx,centerY,centerZ]:handle(k,u),(s<0)!==Boolean(k))
+ }
+ if(x>-.1&&s===-1){
+  let p=foot(-.092,.026);
+  oval(steel,p,[.007,.007,.0018]);
+  box(gap,[p[0],p[1],p[2]-.002],[.0018,.008,.001],.0004)
+ }
+}
+function doorMirror(s){
+ part="Mirrors";
+ const signed=(x,n)=>Math.sign(x)*abs(x)**n;
+ // Stalk widens into the black underside, rising slightly towards the outside.
+ skin(trim,28,9,(u,v)=>{
+  let a=2*PI*u,base=1-v;
+  return [.702-.009*v+(.077-.022*v)*signed(cos(a),.64),
+    .969+.029*v+(.019+.014*base)*signed(sin(a),.65),s*(.777+.163*v)]
+ });
+ let section=(a,r,depth)=>{
+  let z=signed(cos(a),.57)*r,y=signed(sin(a),.67)*r;
+  return [.62+depth-.019*z,1.043+.066*y+.003*z-.015*max(0,y)*z,s*(.94553+.092*z)]
+ };
+ // The glass sits behind the projecting rubber lip, with an independent rear face.
+ const rim=(u,v)=>section(2*PI*u,mix(.876,1,v),.002-.009*sin(PI*v));
+ skin(trim,48,5,rim);
+ skin(mirror,48,6,(u,v)=>section(2*PI*u,.875*v,.006-.005*(1-v*v)));
+ for(let k=0;k<2;k++){
+  let dome=(u,v)=>{
+   let a=PI*(k+u),r=cos(PI*v/2)**.77;
+   return section(a,r,.002+.151*sin(PI*v/2))
+  };
+  skin(k?trim:paint,24,16,dome);
+  strip(trim,v=>dome(0,v),.0017,24)
+ }
+ strip(jet,u=>rim(u,0),.0024,48)
+}
 function greenhouse(){
  part="Roof";
  let A=[-2.035,-2.007,-1.151,.068,.891,.93];
@@ -249,11 +340,16 @@ function greenhouse(){
      let y=i!==1?mix(topEdge(x),archRoof(x),v):[mix(topEdge(x),lo,v),mix(lo,hi,v),mix(hi,archRoof(x),v)][j];
      return windowPt(x,y,s,o)
     };
-    skin(pane?glass:paint,i===1?106:30,12,at,s<0,pane?"Sideglass":"Body");
+    skin(pane?sideGlass:paint,i===1?106:30,12,at,s<0,pane?"Sideglass":"Body");
     if(pane){
      for(let k of [0,1]){
-      strip(trim,u=>at(u,k,.001),.01,90);
-      strip(rubber,u=>at(k,u),.007,10);
+      // Black frit behind the weather seal. Broaden at the fixed quarter-light.
+      skin(jet,106,3,(u,v)=>{
+       let x=xx(u),width=.021+.014*ease((-1.08-x)/.15);
+       return at(u,mix(k,1-k,v*min(.48,width/max(.001,wHigh(x)-wLow(x)))),.001)
+      });
+      strip(trim,u=>at(u,k,.002),.011,90);
+      strip(rubber,u=>at(k,u,.002),.01,10);
       strip(jet,u=>at(u,k,.001),.005,84);
      }
     }else{
@@ -262,37 +358,22 @@ function greenhouse(){
     }
    }
   }
-  for(let [x,d,a] of [[-.22,.162,-.032],[-1.235,.057,.148],[.749,.13,-.117]]){
-   let fn=(u,v,o=.006)=>{let X=x+v*a+d*(u-.5),h=mix(wLow(X),wHigh(X),v);return windowPt(X,h,s,o)};
+  for(let [x,d,a] of [[-.17,.176,-.045],[-1.193,.048,.165],[.738,.125,-.117]]){
+   let fn=(u,v,o=.006)=>{let X=x+v*a+d*(u-.5),h=mix(wLow(X),max(wLow(X)+.003,wHigh(X)),v);return windowPt(X,h,s,o)};
    skin(jet,10,16,fn);skin(trim,10,8,(u,v)=>fn(u,v,-.03));
    for(let k of [0,1]){strip(rubber,u=>fn(k,u),.005);skin(trim,12,2,(u,v)=>fn(k,u,mix(-.03,.005,v)))}
-   if(x===-.22)strip(gap,v=>fn(.46,v,.008),.003)
+   if(x===-.17)strip(gap,v=>fn(.46,v,.008),.003)
   }
   part="Doors";
   for(let coords of [
-   [[.814,.954],[.852,.851],[.86,.619],[.845,.387],[.811,.254]],
-   [[-.227,1.007],[-.265,.886],[-.279,.648],[-.276,.426],[-.267,.254]],
-   [[-1.244,1.065],[-1.326,.923],[-1.30,.805],[-1.257,.748],[-1.155,.668],[-1.058,.531],[-.953,.269],[-.931,.254]]
+   [[.811,.954],[.885,.851],[.889,.619],[.863,.387],[.821,.254]],
+   [[-.177,1.004],[-.188,.886],[-.188,.648],[-.197,.426],[-.213,.254]],
+   [[-1.2,1.065],[-1.29,.923],[-1.275,.805],[-1.257,.748],[-1.155,.668],[-1.058,.531],[-.953,.269],[-.931,.254]]
   ]){const crv=new T.CatmullRomCurve3(coords.map(([x,y])=>new T.Vector3(x,y,0)));
    strip(gap,u=>{let {x,y}=crv.getPoint(u);return side(x,y,s,.0009)},.0028,70)}
-  strip(gap,u=>side(mix(-.93,.811,u),mix(.254,.254,u),s,.001),.0025);
-  for(let x of [-1.053,-.054]){
-   let y=belt(x)-.059,z=s*width(x,y);
-   oval(smoke,[x,y,z],[.102,.041,.0036]);
-   oval(trim,[x,y+.004,z+.003*s],[.074,.031,.004]);
-   let fn=u=>[x+.12*(u-.5)*1.57,y+.004*sin(PI*u),z+s*(.005+.023*sin(PI*u)**.52)];
-   strip(paint,fn,.0157,30,10);
-   box(paint,[x-.078,y,z+.012*s],[.044,.033,.03],.01);
-   box(paint,[x+.076,y,z+.012*s],[.04,.033,.03],.011);
-   if(x>-.1&&s===-1)oval(steel,[x-.082,y,z+.028*s],[.008,.008,.002]);
-  }
-  part="Mirrors";
-  let p=windowPt(.694,1.011,s);
-  box(trim,[.702,.991,s*.859],[.108,.058,.162],.021,[.03,0,.08]);
-  oval(trim,[.687,1.04,s*.934],[.086,.067,.105]);
-  oval(paint,[.705,1.058,s*.935],[.085,.058,.104]);
-  oval(jet,[.64,1.042,s*.938],[.034,.066,.102],[0,-.23*s,0]);
-  oval(mirror,[.624,1.042,s*.938],[.03,.058,.096],[0,-.23*s,0]);
+  strip(gap,u=>side(mix(-.931,.821,u),mix(.254,.254,u),s,.001),.0025);
+  for(let x of doorHandles)doorGrip(x,s);
+  doorMirror(s);
  }
  // Interior mirror, wiper arms, roof mast, and liftback rear wash/wipe.
  part="Wipers";

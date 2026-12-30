@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ebeeef">
+<title>Ford Mondeo · 2008</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{--ink:#1c292f;--dim:#556166;--glass:rgba(255,255,255,.88);--line:#22334020;margin:0;color:var(--ink);background:linear-gradient(#d0d6d8,#f7f8f7 49%,#c2c8c8);font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;overflow:hidden;user-select:none}
+body.night{--ink:#eef3f4;--dim:#b2bcbf;--glass:#20272cf2;--line:#ffffff25;background:linear-gradient(#10181e,#405161 58%,#151e26)}
+main{height:100vh;height:100dvh;position:relative;isolation:isolate}canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}
+header,footer{position:absolute;left:3.4vw;right:3.4vw;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+header{top:max(3.8vh,env(safe-area-inset-top))}h1{font-size:clamp(28px,3vw,46px);font-weight:600;letter-spacing:-.055em;margin:2px 0 2px;line-height:1.15}
+.eyebrow{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.16em;color:var(--dim)}
+.sub{font-size:14px;color:var(--dim);letter-spacing:.01em;margin-top:6px}.tools{display:flex;gap:8px}
+button{font:inherit;font-size:13px;font-weight:550;line-height:1.1;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;gap:7px;height:42px;color:inherit;background:transparent;border:0;cursor:pointer;border-radius:50px;pointer-events:auto;white-space:nowrap;transition:background .12s,color .12s}button svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+button:focus-visible{outline:3px solid #2a92e5;outline-offset:2px}
+button:hover{background:#77899126}button[aria-pressed=true],button[aria-expanded=true]{background:var(--ink);color:var(--glass)}
+.surface,.tools>button,nav{background:var(--glass);border:1px solid var(--line);box-shadow:0 4px 18px #2233440a;backdrop-filter:blur(16px)}
+.tools>button[aria-pressed=true],.tools>button[aria-expanded=true]{background:var(--ink);color:var(--glass)}.tools button.square,.zoom button{width:44px;padding:0}
+footer{bottom:max(3.8vh,env(safe-area-inset-bottom));align-items:center}
+nav{padding:5px;border-radius:40px;display:flex;pointer-events:auto;gap:1px}
+.swatch{font-size:13px;display:flex;gap:9px;align-items:center}.swatch:before{content:"";display:block;width:21px;height:21px;border-radius:50%;background:linear-gradient(154deg,#b7bfcc,#333b42 72%);border:1px solid #10192022;box-shadow:inset 0 1px 4px #ffffff66}
+.zoom{border-radius:30px;display:flex;align-items:center;pointer-events:auto}.zoom button{height:42px}
+aside{position:absolute;right:3.4vw;top:calc(max(3.8vh,env(safe-area-inset-top)) + 53px);width:282px;border-radius:21px;padding:12px;max-height:calc(100% - 152px);overflow-y:auto;z-index:3}
+aside .row{display:flex;gap:5px;align-items:center}aside .row button{flex:1;padding:0 8px;border:1px solid var(--line);font-size:12px;height:36px}aside h2{margin:7px 4px 10px;font-size:13px}aside hr{border:0;border-bottom:1px solid var(--line);margin:13px 3px}
+[data-lamp]{width:100%;justify-content:space-between;padding:0 10px;font-size:13px;height:36px}
+[data-lamp]:after{content:"";width:10px;height:10px;border-radius:50%;border:1px solid var(--line);background:#8890944d}
+[data-lamp][aria-pressed=true]:after{background:#91ddae}
+#reset{margin-top:10px;border:1px solid var(--line);width:100%;height:35px}
+#status{position:absolute;inset:45% 10% auto;text-align:center;color:var(--dim);pointer-events:none}
+body.inside header>div:first-child,body.inside .swatch{visibility:hidden}
+@media(max-width:1120px){footer{justify-content:center}.swatch{display:none}.zoom{margin-left:10px}nav button{padding:0 13px}}
+@media(max-width:850px){.zoom{display:none}nav button{padding:0 11px}}
+@media(max-width:670px) and (orientation:portrait){header{top:max(25px,env(safe-area-inset-top));left:5%;right:5%}.sub{font-size:12px}.eyebrow{font-size:10px}h1{font-size:27px}.tools{gap:5px}.tools span{display:none}.tools button,.tools button.square{height:39px;width:39px;padding:0}footer{bottom:max(22px,env(safe-area-inset-bottom));left:4%;right:4%}nav{display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:430px;border-radius:24px;gap:3px}nav button{padding:0 3px;font-size:12px;height:39px}aside{top:80px;right:5%;max-height:calc(100% - 212px)}}
+@media(max-height:520px){header{top:12px}h1{font-size:23px}.eyebrow,.sub,.tools span,.zoom{display:none}.tools button,.tools button.square{width:38px;height:36px;padding:0}footer{bottom:10px}nav{padding:3px}nav button{height:32px;padding:0 min(1.6vw,13px);font-size:11px}aside{top:54px;max-height:calc(100% - 112px)}}
+</style></head>
+<body>
+<main>
+<canvas aria-label="Obrotowy model Forda Mondeo. Przeciągnij, by obrócić, lub użyj dwóch palców, by przybliżyć." tabindex="0"></canvas>
+<div id="status">Ładowanie modelu…</div>
+<header><div><div class="eyebrow">2008 &nbsp; / &nbsp; Trend</div><h1>Ford Mondeo</h1><div class="sub">2.0 TDCi · 140 KM · Liftback</div></div>
+<div class="tools">
+<button id="night" class="square" aria-label="Noc" title="Dzień / noc" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20.9 13.2A9.1 9.1 0 0 1 10.8 3.1a9.1 9.1 0 1 0 10.1 10.1Z"/></svg></button>
+<button id="lights" aria-label="Światła" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M10 5Q22 5 22 12Q22 19 10 19Q6 12 10 5ZM2 8L6 7M1 13L5 12M2 18L6 17"/></svg><span>Światła</span></button>
+<button id="scene" class="square" aria-label="Ustawienia widoku" title="Ustawienia widoku" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+</div></header>
+<aside id="lightpanel" class="surface" hidden>
+<h2>Światła</h2><div class="row" id="beams"></div>
+<hr><div id="lamps"></div>
+<hr><h2>Kierunkowskazy</h2><div class="row" id="signals"></div><button id="reset">Zgaś wszystkie</button>
+</aside>
+<aside id="scenepanel" class="surface" hidden>
+<h2>Powierzchnia</h2><div class="row" id="materials"></div>
+<hr><h2>Widok</h2><div class="row"><button id="spin" aria-pressed="false">Obrót 360°</button><button id="home">Ustaw od nowa</button></div>
+<hr><button id="save">Zapisz model GLB ↓</button>
+</aside>
+<footer><div class="swatch">Sea Grey Metallic</div><nav aria-label="Widok kamery"></nav>
+<div class="surface zoom"><button id="minus" aria-label="Oddal"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="plus" aria-label="Przybliż"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button id="restore" aria-label="Przywróć widok"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4.5 10a8 8 0 1 1 1.8 7"/></svg></button></div>
+</footer></main>
+<script>window.onerror=()=>{document.querySelector('#status').textContent='Nie udało się otworzyć modelu. Użyj przeglądarki z WebGL 2.'}</script>
+<!--APP--></body></html>
+

@@ -1,0 +1,149 @@
+{
+  "width": 1200,
+  "height": 962,
+  "points": [
+    {
+      "name": "plate-tl",
+      "xyz": [
+        -2.311,
+        0.85,
+        -0.26
+      ],
+      "uv": [
+        449,
+        430
+      ],
+      "validation": false
+    },
+    {
+      "name": "plate-tr",
+      "xyz": [
+        -2.311,
+        0.85,
+        0.26
+      ],
+      "uv": [
+        750,
+        429
+      ],
+      "validation": false
+    },
+    {
+      "name": "plate-bl",
+      "xyz": [
+        -2.32,
+        0.74,
+        -0.26
+      ],
+      "uv": [
+        449,
+        496
+      ],
+      "validation": false
+    },
+    {
+      "name": "plate-br",
+      "xyz": [
+        -2.32,
+        0.74,
+        0.26
+      ],
+      "uv": [
+        750,
+        495
+      ],
+      "validation": false
+    },
+    {
+      "name": "tyre-L",
+      "xyz": [
+        -1.425,
+        0,
+        -0.802
+      ],
+      "uv": [
+        181,
+        883
+      ],
+      "validation": false
+    },
+    {
+      "name": "tyre-R",
+      "xyz": [
+        -1.425,
+        0,
+        0.802
+      ],
+      "uv": [
+        1021,
+        878
+      ],
+      "validation": false
+    },
+    {
+      "name": "tyre-Lo",
+      "xyz": [
+        -1.52,
+        0.32145,
+        -0.9195
+      ],
+      "uv": [
+        109,
+        712
+      ],
+      "validation": true
+    },
+    {
+      "name": "tyre-Ro",
+      "xyz": [
+        -1.52,
+        0.32145,
+        0.9195
+      ],
+      "uv": [
+        1093,
+        709
+      ],
+      "validation": true
+    },
+    {
+      "name": "fender-L",
+      "xyz": [
+        -1.425,
+        0.632,
+        -0.943
+      ],
+      "uv": [
+        105,
+        555
+      ],
+      "validation": false
+    },
+    {
+      "name": "fender-R",
+      "xyz": [
+        -1.425,
+        0.632,
+        0.943
+      ],
+      "uv": [
+        1094,
+        550
+      ],
+      "validation": false
+    },
+    {
+      "name": "roof",
+      "xyz": [
+        -0.45,
+        1.5,
+        0
+      ],
+      "uv": [
+        598,
+        141
+      ],
+      "validation": true
+    }
+  ]
+}

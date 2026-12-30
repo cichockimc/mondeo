@@ -1,0 +1,86 @@
+[
+  {
+    "name": "Długość nadwozia",
+    "axis": "x",
+    "from": "min:Body.*",
+    "to": "max:Body.*",
+    "mm": 4778,
+    "tolerance_mm": 3,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28",
+    "measured_mm": 4778.266668319702,
+    "delta_mm": 0.26666831970214844,
+    "pass": true
+  },
+  {
+    "name": "Szerokość bez lusterek",
+    "axis": "z",
+    "from": "min:Body.*",
+    "to": "max:Body.*",
+    "mm": 1886,
+    "tolerance_mm": 3,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28",
+    "measured_mm": 1900.1291990280151,
+    "delta_mm": 14.129199028015137,
+    "pass": false
+  },
+  {
+    "name": "Szerokość z lusterkami",
+    "axis": "z",
+    "from": "min:Mirrors.*",
+    "to": "max:Mirrors.*",
+    "mm": 2078,
+    "tolerance_mm": 5,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28",
+    "measured_mm": 2196.000099182129,
+    "delta_mm": 118.0000991821289,
+    "pass": false
+  },
+  {
+    "name": "Wysokość bez anteny",
+    "axis": "y",
+    "from": "min:wheel-front-left-tyre|wheel-front-right-tyre|wheel-rear-left-tyre|wheel-rear-right-tyre",
+    "to": "max:Body.*",
+    "mm": 1500,
+    "tolerance_mm": 4,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28",
+    "measured_mm": 1506.7579696655273,
+    "delta_mm": 6.757969665527298,
+    "pass": false
+  },
+  {
+    "name": "Rozstaw osi",
+    "axis": "x",
+    "from": "center:wheel-front-left-tyre|wheel-front-right-tyre",
+    "to": "center:wheel-rear-left-tyre|wheel-rear-right-tyre",
+    "mm": 2850,
+    "tolerance_mm": 2,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28",
+    "measured_mm": 2850.0,
+    "delta_mm": 0.0,
+    "pass": true
+  },
+  {
+    "name": "Rozstaw przednich kół",
+    "axis": "z",
+    "from": "center:wheel-front-left-tyre",
+    "to": "center:wheel-front-right-tyre",
+    "mm": 1588,
+    "tolerance_mm": 2,
+    "source": "Wartość przyjęta dla tego modelu, zależna od odsadzenia obręczy. Kontrola regresji.",
+    "measured_mm": 1588.0,
+    "delta_mm": 0.0,
+    "pass": true
+  },
+  {
+    "name": "Rozstaw tylnych kół",
+    "axis": "z",
+    "from": "center:wheel-rear-left-tyre",
+    "to": "center:wheel-rear-right-tyre",
+    "mm": 1604,
+    "tolerance_mm": 2,
+    "source": "Wartość przyjęta dla tego modelu, zależna od odsadzenia obręczy. Kontrola regresji.",
+    "measured_mm": 1604.0,
+    "delta_mm": 0.0,
+    "pass": true
+  }
+]

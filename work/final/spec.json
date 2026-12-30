@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Długość nadwozia",
+    "axis": "x",
+    "from": "min:Body.*",
+    "to": "max:Body.*",
+    "mm": 4778,
+    "tolerance_mm": 3,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28"
+  },
+  {
+    "name": "Szerokość bez lusterek",
+    "axis": "z",
+    "from": "min:Body.*",
+    "to": "max:Body.*",
+    "mm": 1886,
+    "tolerance_mm": 3,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28"
+  },
+  {
+    "name": "Szerokość z lusterkami",
+    "axis": "z",
+    "from": "min:Mirrors.*",
+    "to": "max:Mirrors.*",
+    "mm": 2078,
+    "tolerance_mm": 5,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28"
+  },
+  {
+    "name": "Wysokość bez anteny",
+    "axis": "y",
+    "from": "min:wheel-front-left-tyre|wheel-front-right-tyre|wheel-rear-left-tyre|wheel-rear-right-tyre",
+    "to": "max:Body.*",
+    "mm": 1500,
+    "tolerance_mm": 4,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28"
+  },
+  {
+    "name": "Rozstaw osi",
+    "axis": "x",
+    "from": "center:wheel-front-left-tyre|wheel-front-right-tyre",
+    "to": "center:wheel-rear-left-tyre|wheel-rear-right-tyre",
+    "mm": 2850,
+    "tolerance_mm": 2,
+    "source": "https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28"
+  },
+  {
+    "name": "Rozstaw przednich kół",
+    "axis": "z",
+    "from": "center:wheel-front-left-tyre",
+    "to": "center:wheel-front-right-tyre",
+    "mm": 1588,
+    "tolerance_mm": 2,
+    "source": "Wartość przyjęta dla tego modelu, zależna od odsadzenia obręczy. Kontrola regresji."
+  },
+  {
+    "name": "Rozstaw tylnych kół",
+    "axis": "z",
+    "from": "center:wheel-rear-left-tyre",
+    "to": "center:wheel-rear-right-tyre",
+    "mm": 1604,
+    "tolerance_mm": 2,
+    "source": "Wartość przyjęta dla tego modelu, zależna od odsadzenia obręczy. Kontrola regresji."
+  }
+]

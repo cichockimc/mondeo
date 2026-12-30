@@ -1,0 +1,13 @@
+Wymiary (mm), przekroczenia tolerancji: 3/7
+Długość nadwozia: 4778.3 / 4778 (±3)
+Szerokość bez lusterek: 1900.1 / 1886 (±3) !
+Szerokość z lusterkami: 2196.0 / 2078 (±5) !
+Wysokość bez anteny: 1506.8 / 1500 (±4) !
+Rozstaw osi: 2850.0 / 2850 (±2)
+Rozstaw przednich kół: 1588.0 / 1588 (±2)
+Rozstaw tylnych kół: 1604.0 / 1604 (±2)
+Całość: trójkąty 352832, zdegenerowane 286, krawędzie brzegowe 17676, niewłaściwe połączenia 0, niespójne krawędzie 4
+Poszycie: trójkąty 178000, zdegenerowane 280, krawędzie brzegowe 7092, niewłaściwe połączenia 0, niespójne krawędzie 0
+Profil: IoU 87.60%, gorszy P95 21.10 px, łączny RMS 11.01 px
+Tył: IoU 88.94%, gorszy P95 46.67 px, łączny RMS 27.26 px
+Skos: IoU 84.18%, gorszy P95 60.01 px, łączny RMS 29.34 px

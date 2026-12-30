@@ -1,1 +1,55 @@
-# mondeo
+# Ford Mondeo Mk4 Trend 2.0 TDCi, rocznik 2008
+
+Pierwsza wersja interaktywna. Pięciodrzwiowy liftback przed liftingiem, lakier Sea Grey Metallic, silnik 140 KM, sześciobiegowa skrzynia ręczna. Odwzorowanie polskiego auta flotowego. Wersja wyposażenia, opony 215/55 R16, wzór kołpaków, radio 6000CD, fotele materiałowe, układ 2+2 z podłokietnikiem i mocowanie przegrody są doborem do rekonstrukcji. Numer WE 487HK jest fikcyjny. Wyróżnik WE oznacza Warszawę-Mokotów. Nie potwierdzono konkretnej daty wydania takiej serii ani polskiej homologacji N1 tej konfiguracji.
+
+## Budowanie i uruchamianie
+
+Wymagany jest Node.js z npm. Sprawdzono na Node 24 i Chromium z WebGL 2. Przygotowanie jednoplikowego podglądu z lokalnych modułów Three.js
+
+```sh
+npm ci && npm run build
+```
+
+Otwórz wygenerowany Mondeo-2008.html w przeglądarce. Działa bez połączenia z siecią. index.html jest szablonem do kompilacji. Testy i eksport wymagają Chromium. Zmienna CHROME może wskazywać już zainstalowany program. Bez niej Playwright używa swojej przeglądarki.
+
+```sh
+npx playwright install chromium && npm test && node export.mjs Mondeo-2008.glb
+```
+
+Test zapisuje zrzuty do shots. Inny katalog można wskazać poleceniem `node test.mjs work/views`. Przetestowano obsługę dotyku i rozmiary ekranów w emulacji. Na starszym telefonie wydajność zależy od GPU. Plik GLB przechowuje statyczny model z materiałami. Obsługę świateł, kamer i otoczenia zapewnia plik HTML.
+
+## Obsługa
+
+- Przeciągnięcie obraca widok. W środku rozglądasz się z wybranego miejsca. Kółko myszy lub gest dwoma palcami zmienia zbliżenie.
+- Klawisze 1–8 przełączają widoki. Plus i minus sterują zbliżeniem. Escape zamyka panel.
+- Księżyc przełącza dzień i noc. Panel lamp steruje światłami. W trybie nocnym domyślnie włączają się światła mijania. Kolejne przełączenie przywraca dzień, zachowując wybór świateł.
+- Panel ustawień zawiera widok lakieru, surową bryłę, pasy kontrolne, automatyczny obrót, reset i zapis GLB.
+
+## Geometria
+
+Współrzędne w metrach. Oś X biegnie w kierunku przodu, Y pionowo do góry, Z w prawo pojazdu. Początek układu jest w połowie odległości między osiami na poziomie jezdni. Zmiany profilu i przekrojów należy wprowadzać w exterior.js. W pliku wheels.js są koła, kołpaki i znaki tablicy. W interior.js znajduje się kabina wraz z przegrodą. Główna scena znajduje się w main.js. Wymiary weryfikuje się na poszyciu Body, oponach i lusterkach. Zewnętrzny obrys z oprawką tablicy i anteną jest większy.
+
+## Kontrola kształtu
+
+Narzędzie [car-model-toolkit](https://github.com/cichockimc/car-model-toolkit) musi być dostępne lokalnie wraz z CLI i zależnościami Node. Wskaż jego katalog przez CMT_ROOT oraz w razie potrzeby ścieżki do cmt i przeglądarki przez CMT i CHROME. Wymagane są Bash i ImageMagick. Skrypt domyślnie szuka pakietu w work/toolkit. Nazwa wyniku powinna być nowa, by zachować pomiary serii początkowej i końcowej.
+
+```sh
+bash work/inspect.sh Mondeo-2008.glb kolejna
+```
+
+Katalog work zawiera niezależnie skalibrowane kamery, ręczne obrysy wzorcowe, maski, dwa zestawy wyników i surową wersję pierwszej bryły. Pierwszy eksport korzystał z ówczesnych kół. Samo wywołanie --initial z aktualnym kodem daje uproszczoną bryłę bieżącą, nie historyczną. Test wizualny opieraj na dołączonych maskach i kamerach z niezmienionym kadrem. IoU mierzy pokrycie sylwetek, nie dokładność wyposażenia. Wartości progów kontrolują spójność generowanej geometrii, nie są tolerancjami produkcyjnymi Forda.
+
+Zdjęć źródłowych nie ma w kodzie. Do odtworzenia nakładek skrypt rozpoznaje work/side.jpg (768 × 576), work/back.jpg (1200 × 962) i work/oblique.jpg (768 × 576). Porównanie w Mondeo-porownanie.html zawiera gotowe nakładki, ujęcia z obu etapów, tabelę i galerię. Skrypt work/report.mjs jest zapisem sposobu budowania tego raportu z pełnego zestawu renderów i zrzutów, które nie są częścią paczki źródłowej.
+
+## Materiały odniesienia
+
+- [Ford Mondeo, katalog na rok 2008, tabela wymiarów](https://xr793.com/wp-content/uploads/2022/09/2008-Ford-Mondeo-UK.pdf#page=28)
+- [Norfolk Cars, profil i tył pod kątem, Mondeo Zetec 2009](https://www.norfolkcars.co.uk/vehicle-details/used-ford-mondeo-zetec-tdci-140-for-sale-in-norfolk-u235/)
+- [MotorGiga, Mondeo 2008, tył](https://motorgiga.com/ford/mondeo/fotos/fotos-ford-mondeo-dos-volumenes-2008/167913)
+- [Mark Hopkins Car Sales, przód sprzed liftingu](https://www.markhopkinscarsales.co.uk/used-ford-mondeo-eastleigh-hampshire-6418468)
+- [Kołpak 16 cali 7S71-1130-BF](https://shop.ford.de/products/mk4-16-radzierblende-radkappe-silber-einzeln-2007-2014)
+- [Travall, kształt przegrody do liftbacka](https://travall.co.uk/products/ford-mondeo-dog-guard-2007-2010)
+- [Konsola i kierownica](https://www.njuskalo.hr/auti/ford-mondeo-karavan-1.6-oglas-36370795), [zestaw wskaźników](https://www.fordclubserbia.org/forum/viewtopic.php?t=28922)
+- [Polskie tablice, detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
+
+Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Wskaźniki mają statyczne grafiki. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.

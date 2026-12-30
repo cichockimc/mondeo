@@ -195,6 +195,18 @@ async function check(browser, touch) {
   try {
     await ready(url);
     assert.equal((await info()).mode,'front3q');
+    const number = await page.textContent('#ca small');
+    assert.equal(number,'WE 5092T');
+    const plateEnds = await page.evaluate(number => {
+      const ends=[];
+      const {car}=window.mondeo;
+      car.updateMatrixWorld(true);
+      car.traverse(o=>{
+        if(o.isMesh && o.name===number)ends.push(Math.sign(o.matrixWorld.elements[12]));
+      });
+      return ends.sort();
+    },number);
+    assert.deepEqual(plateEnds,[-1,1],'Registration on front and rear');
     const keys=await page.locator('nav [data-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.key));
     for(const key of views)assert.ok(keys.includes(key),'Missing camera '+key);
     const back=new URL(await page.getAttribute('#gallery','href'),page.url());

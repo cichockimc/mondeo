@@ -53,7 +53,7 @@ footer p{font-size:13px}#angles{margin-top:17px}.small{font-size:13px}
 ${compare}
 <div id="stats"></div><p id="note"></p><p id="source" class="small"></p>
 <h2>Mondeo 2.0 TDCi Trend</h2>
-<p>Pięciodrzwiowy liftback sprzed liftingu. Grafitowy lakier Sea Grey, kołpaki 16″, polskie tablice WE 487HK i stalowa kratka za tylną kanapą. Wnętrze ma układ 2+2, kierownicę po lewej i ręczną skrzynię sześciobiegową.</p>
+<p>Pięciodrzwiowy liftback sprzed liftingu. Grafitowy lakier Sea Grey, kołpaki 16″, polskie tablice WE 5092T i stalowa kratka za tylną kanapą. Wnętrze ma układ 2+2, kierownicę po lewej i ręczną skrzynię sześciobiegową.</p>
 <div id="angles"></div><img id="hero" alt="Render gotowego modelu">
 <h2>Wymiary modelu</h2>
 <div class="table"><table><thead><tr><th>Pomiar w mm</th><th>Założenie</th><th>Model</th><th>Różnica</th></tr></thead><tbody>

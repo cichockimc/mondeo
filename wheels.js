@@ -1,7 +1,7 @@
 // All profiles and embossed plate drawings below are dimensioned in millimetres.
 import * as T from 'three';
 
-export const registration = 'WE 487HK'; // Warszawa, Mokotów. Illustrative series.
+export const registration = 'WE 5092T'; // Warszawa, Mokotów.
 const tau = 2 * Math.PI;
 const material = (color, metalness = .1, roughness = .5, extra = {}) =>
   new T.MeshStandardMaterial({color, metalness, roughness, ...extra});
@@ -260,38 +260,55 @@ function roundBox(w,h,r) {
   return s;
 }
 
-// Closed outlines avoid fallback to platform-specific typefaces.
+// Polish 2006 series. Dimensions in mm, using the top left of each glyph.
 function plateLetters() {
   const letters = [];
-  function letter(x,points) {
-    const s = new T.Shape(points.map(([a,b]) => new T.Vector2(x+a-260,40-b)));
-    letters.push(s);
-    return s;
+  function draw(x, outline, hole) {
+    const shape = new T.Shape();
+    function trace(path, commands) {
+      for (const [i, p] of commands.entries()) {
+        const a = p.map((v,k) => k % 2 ? 40-v : x+v-260);
+        if (!i) path.moveTo(...a);
+        else if (p.length===2) path.lineTo(...a);
+        else if (p.length===4) path.quadraticCurveTo(...a);
+        else path.bezierCurveTo(...a);
+      }
+    }
+    trace(shape,outline);
+    if (hole) {
+      const cut = new T.Path();
+      trace(cut,hole);
+      shape.holes.push(cut);
+    }
+    letters.push(shape);
   }
-  letter(63,[[0,0],[10,0],[10,50],[20,24],[28,24],[38,50],[38,0],[48,0],
-    [48,80],[38,80],[24,44],[10,80],[0,80]]);
-  letter(126,[[0,0],[48,0],[48,10],[10,10],[10,35],[42,35],[42,45],
-    [10,45],[10,70],[48,70],[48,80],[0,80]]);
-  const four = letter(220,[[0,57],[0,47],[32,0],[42,0],[42,80],[32,80],[32,57]]);
-  four.holes.push(new T.Path([new T.Vector2(-28,-7),new T.Vector2(-8,-7),new T.Vector2(-8,22)]));
-  const eight = new T.Shape(), x=296-260;
-  eight.moveTo(x-13,2);
-  eight.bezierCurveTo(x-24,11,x-28,40,x,40);
-  eight.bezierCurveTo(x+28,40,x+24,11,x+13,2);
-  eight.bezierCurveTo(x+26,-7,x+27,-40,x,-40);
-  eight.bezierCurveTo(x-27,-40,x-26,-7,x-13,2);
-  for (const [y,rx,ry] of [[18,10,12],[-16,11,14]]) {
-    // A single ring of unique points avoids a zero-length extrusion seam.
-    const hole=new T.Path(Array.from({length:28},(_,i)=>
-      new T.Vector2(x+rx*Math.cos(i*tau/28),y+ry*Math.sin(i*tau/28))));
-    eight.holes.push(hole);
-  }
-  letters.push(eight);
-  letter(331,[[0,0],[43,0],[43,10],[12,80],[1,80],[32,10],[0,10]]);
-  letter(389,[[0,0],[10,0],[10,35],[38,35],[38,0],[48,0],[48,80],[38,80],
-    [38,45],[10,45],[10,80],[0,80]]);
-  letter(451,[[0,0],[10,0],[10,33],[36,0],[48,0],[20,37],[48,80],[36,80],
-    [13,45],[10,49],[10,80],[0,80]]);
+  const glyphs = {
+    W:x=>draw(x,[[0,0],[10,0],[13,50],[22,20],[30,20],[39,50],[42,0],[52,0],
+                 [47,80],[37,80],[26,44],[15,80],[5,80]]),
+    E:x=>draw(x,[[0,0],[48,0],[48,10],[10,10],[10,35],[42,35],[42,45],
+                 [10,45],[10,70],[48,70],[48,80],[0,80]]),
+    '5':x=>draw(x,[[3,0],[41,0],[41,10],[13,10],[13,28],[16,27,19,27],
+                   [33,27,43,38,43,53],[43,69,33,80,18,80],[11,80,5,78,0,74],
+                   [5,65],[9,68,13,70,18,70],[27,70,33,63,33,53],
+                   [33,44,27,37,18,37],[13,37,10,38,8,40],[3,34]]),
+    '0':x=>draw(x,[[0,21],[0,9,9,0,21,0],[33,0,42,9,42,21],[42,59],
+                   [42,71,33,80,21,80],[9,80,0,71,0,59]],
+                  [[10,21],[10,59],[10,65,15,70,21,70],[27,70,32,65,32,59],
+                   [32,21],[32,15,27,10,21,10],[15,10,10,15,10,21]]),
+    '9':x=>draw(x,[[0,21],[0,9,9,0,21,0],[33,0,42,9,42,21],[42,29],
+                   [42,35,40,40,37,45],[12,80],[0,80],[22,49],
+                   [10,49,0,40,0,28]],
+                  [[10,21],[10,28],[10,34,15,39,21,39],[27,39,32,34,32,28],
+                   [32,21],[32,15,27,10,21,10],[15,10,10,15,10,21]]),
+    '2':x=>draw(x,[[0,15],[3,6,10,0,21,0],[33,0,42,9,42,21],
+                   [42,27,40,32,36,37],[13,70],[42,70],[42,80],[0,80],[0,70],
+                   [28,31],[31,27,32,24,32,21],[32,15,27,10,21,10],
+                   [15,10,11,13,9,18]]),
+    T:x=>draw(x,[[0,0],[50,0],[50,10],[30,10],[30,80],[20,80],[20,10],[0,10]])
+  };
+  // The gap between the district and serial leaves room for the legalization sticker.
+  const positions = [61,126,219,276,333,390,447];
+  [...registration.replace(' ','')].forEach((ch,i)=>glyphs[ch](positions[i]));
   return letters;
 }
 

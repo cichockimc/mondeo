@@ -2,7 +2,7 @@
 
 [Otwórz model w galerii](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl)
 
-Pięciodrzwiowy liftback przed liftingiem, lakier Sea Grey Metallic, silnik 140 KM, sześciobiegowa skrzynia ręczna. Odwzorowanie polskiego auta flotowego. Wersja wyposażenia, opony 215/55 R16, wzór kołpaków, radio 6000CD, fotele materiałowe, układ 2+2 z podłokietnikiem i mocowanie przegrody są doborem do rekonstrukcji. Numer WE 487HK jest fikcyjny. Wyróżnik WE oznacza Warszawę-Mokotów. Nie potwierdzono konkretnej daty wydania takiej serii ani polskiej homologacji N1 tej konfiguracji.
+Pięciodrzwiowy liftback przed liftingiem, lakier Sea Grey Metallic, silnik 140 KM, sześciobiegowa skrzynia ręczna. Odwzorowanie polskiego auta flotowego. Wersja wyposażenia, opony 215/55 R16, wzór kołpaków, radio 6000CD, fotele materiałowe, układ 2+2 z podłokietnikiem i mocowanie przegrody są doborem do rekonstrukcji. Model ma numer WE 5092T. Wyróżnik WE oznacza Warszawę-Mokotów. Nie potwierdzono konkretnej daty wydania takiej serii ani polskiej homologacji N1 tej konfiguracji.
 
 ## Budowanie i uruchamianie
 
@@ -62,6 +62,6 @@ Zdjęć źródłowych nie ma w kodzie. Do odtworzenia nakładek skrypt rozpoznaj
 - [Kołpak 16 cali 7S71-1130-BF](https://shop.ford.de/products/mk4-16-radzierblende-radkappe-silber-einzeln-2007-2014)
 - [Travall, kształt przegrody do liftbacka](https://travall.co.uk/products/ford-mondeo-dog-guard-2007-2010)
 - [Konsola i kierownica](https://www.njuskalo.hr/auti/ford-mondeo-karavan-1.6-oglas-36370795), [zestaw wskaźników](https://www.fordclubserbia.org/forum/viewtopic.php?t=28922)
-- [Polskie tablice, detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
+- [Polskie tablice, cyfry 5, 0 i 2](https://olavsplates.com/foto_p/pl_zswg502_close.jpg), [detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
 
 Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Wskaźniki mają statyczne grafiki. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.

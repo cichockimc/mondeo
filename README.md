@@ -31,7 +31,13 @@ Test zapisuje zrzuty do shots. Inny katalog można wskazać poleceniem `node tes
 
 ## Publikacja i testy
 
-Do katalogu site/ford-mondeo-mk4/index.html repozytorium vps-playground trafia wynik kompilacji z czystego repozytorium. Metadane generator zawierają pierwsze 12 znaków identyfikatora rewizji. Podgląd z parametrem debug=1 udostępnia w konsoli obiekt window.mondeo. Test opublikowanej wersji można uruchomić poleceniem
+Repozytorium zawiera źródła modelu, pomiary i testy. Workflow Mondeo uruchamia kompilację oraz testy przeglądarkowe dla każdego PR. Można też uruchomić go ręcznie w GitHub Actions.
+
+Wdrożenie jest osobnym krokiem. Po scaleniu zmian zbuduj `Mondeo-2008.html` z czystej gałęzi `main`. Pole `generator` w HTML zawiera pierwsze 12 znaków identyfikatora commita. Do [vps-playground](https://github.com/cichockimc/vps-playground) trafia tylko wynik kompilacji pod ścieżką `site/ford-mondeo-mk4/index.html`. Publikacją na serwerze zajmuje się workflow galerii.
+
+Początkowa wersja po wydzieleniu odpowiada [etapowi A w PR #85](https://github.com/cichockimc/vps-playground/pull/85). Zachowano historię modelu sprzed przeniesienia do galerii. W katalogu `work` są również archiwalne pomiary wcześniejszych wersji.
+
+Parametr `debug=1` udostępnia w konsoli obiekt `window.mondeo`. Żeby sprawdzić opublikowaną wersję, uruchom poniższy test.
 
 ```sh
 LIVE_URL=https://lab.cichocki.co.uk/ford-mondeo-mk4/ node test.mjs shots --quick

@@ -32,7 +32,7 @@ const pos=light("postojowe",0xebe6da,0xffdda8),low=light("mijania",0x858c91,0xff
  red=mat("Klosz rubin",0x810b14,.18,.41),reflect=mat("Odblask",0xae0613,.23,.35),
  lens=mat("Szkło reflektorów",0xc8d3e2,.1,.39,{transparent:true,depthWrite:false,opacity:.2}),
  rib=mat("Pryzmat",0xede5df,.2,.38),smoke=mat("Grafit",0x42474d,.32,.47);
-let root,part,cache;
+let root,part;
 function add(g,m,name=part){
  let mesh=new T.Mesh(g,m);mesh.name=name;root.add(mesh);return mesh;
 }
@@ -126,7 +126,7 @@ function sheet() {
    let t=sin((u-.5)*PI),yt=capHeight(f,t*width(x,topEdge(x)));
    let y=mix(bot(x)+(f?-.037:-.051)*(1-t*t),mix(yt,topEdge(x),pow(t,24)),v);
    return cap(f,t*width(x,y),y);
-  },!f)
+  },!f,f?"Body":"Body.Rear")
  }
  // Bonnet and the short sheet metal return below the rear screen.
  for(let f of [true,false]){
@@ -139,7 +139,7 @@ function sheet() {
    let ridge=f?interp(abs(t),[[0,0],[.49,0],[.587,.008],[.62,.014],[.67,.006],[.79,.004],[1,0]])*sin(PI*v):0;
    return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,topEdge(x1),pow(t,12))+ridge,mix(t*w,z,v**3)];
   };
-  skin(paint,96,48,surface,f);
+  skin(paint,96,48,surface,f,f?"Body":"Body.Rear");
   if(f)for(let s of [-1,1])strip(gap,u=>surface(.5+s*(.458-.065*u),u),.00295,60);
  }
  part="Floor";box(trim,[.058,.235,0],[3.735,.072,1.33],.027);
@@ -151,7 +151,7 @@ function rail(x){
  let h=topEdge(x),y=archRoof(x);
  return width(x,h)-max(0,y-h)*interp(x,[[-2.035,.64],[-1.5,.77],[-1,.637],[0,.45],[.93,.42]])
 }
-function canopy(x,t,o=0){
+export function canopy(x,t,o=0){
  let y=archRoof(x),r=1-t*t,w=rail(x),dx=interp(x,[[-2.035,-.139],[-1.26,-.063],[-.98,0],[.01,0],[.3,.071],[.93,.161]]);
  let c=interp(x,[[-2.035,.017],[-1.33,.063],[-.55,.054],[.05,.071],[.73,.046],[.93,.019]]);
  return [x+dx*r,y+c*(1-t*t*.82-.18*t**8)+o,t*w]
@@ -165,18 +165,20 @@ const wHigh=x=>archRoof(x)-interp(x,[[-1.56,.072],[-1.475,.065],[-.66,.043],[-.1
 function greenhouse(){
  part="Roof";
  let A=[-2.035,-2.007,-1.151,.068,.891,.93];
- for(let j=0;j<A.length-1;j++){
-  let screen=j===1||j===3;let pt=(u,v,o=0)=>canopy(mix(A[j],A[j+1],u),v*2-1,o);
+ rearScreen();
+ part="Roof";
+ for(let j=2;j<A.length-1;j++){
+  let screen=j===3;let pt=(u,v,o=0)=>canopy(mix(A[j],A[j+1],u),v*2-1,o);
   if(!screen){
    skin(paint,44,48,pt,true,"Body");
    if(j===2)skin(liner,22,22,(u,v)=>pt(u,v,-.025));
   }else{
-   skin(j===1?glass2:glass,40,44,pt,true,"Windscreen");
+   skin(glass,40,44,pt,true,"Windscreen");
    for(let k of [0,1]){
     strip(trim,u=>pt(k,u,.0006),.004);
     let edge=(u,v)=>pt(mix(k,1-k,v*(k?.035:.043)),u,.0007);
     skin(jet,48,2,edge);
-    let edgeWidth=u=>j===1?.061-.022*u:.023;
+    let edgeWidth=()=>.023;
     skin(paint,44,6,(u,v)=>pt(u,mix(k,1-k,v*edgeWidth(u)),.002),false,'Body');
     skin(jet,42,3,(u,v)=>pt(u,mix(k,1-k,edgeWidth(u)+v*.013),.0015));
     strip(gap,u=>pt(u,mix(k,1-k,edgeWidth(u)),.004),.0027,50);
@@ -247,11 +249,14 @@ function greenhouse(){
  box(trim,[.139,1.293,0],[.057,.083,.269],.023,[0,-.145,.055]);
  box(mirror,[.109,1.294,-.006],[.007,.068,.242],.003,[0,-.145,.055]);
  for(let j=0;j<2;j++){
-  let arm=u=>canopy(.843-.019*sin(PI*u),mix(j?-.892:-.025,j?-.04:.838,u),.009);
-  strip(trim,arm,.007,44);line(trim,[canopy(.899,j?-.15:.71,.009),arm(.66),arm(.54)],.008)
+  part="WiperFront"+j;
+  let arm=u=>canopy(.848-.01*sin(PI*u),mix(j?.22:-.606,j?.79:.165,u),.009);
+  strip(trim,arm,.007,44);line(trim,[canopy(.899,j?.03:-.745,.009),arm(.26),arm(.5)],.008)
  }
+ part="Tailgate";
  let arm=u=>canopy(-1.932+.021*sin(PI*u),mix(.204,.886,u),.013);
  strip(trim,arm,.009,42);line(trim,[canopy(-1.959,0,.01),canopy(-1.934,.051,.023),arm(.59)],.011);
+ part="Wipers";
  oval(jet,canopy(-.691,0,.006),[.059,.018,.036]);
  line(trim,[canopy(-.69,0,.005),[-.754,1.555,0],[-.962,1.722,0]],.0042,20);
 }
@@ -271,7 +276,9 @@ function batch(){
 }
 export function exterior(parent,details=true){
  root=new T.Group();root.name="Mondeo";parent.add(root);
- sheet();greenhouse();if(details)fascias();batch();
+ lidMotion=cargo=null;
+ sheet();greenhouse();if(details){fascias();hatchTrim();}
+ batch();
  for(let o of root.children){
   if(!o.isMesh)continue;
   const g=o.geometry,n=g.attributes.normal,p=g.attributes.position;
@@ -287,6 +294,7 @@ export function exterior(parent,details=true){
   }
   for(let j=0;j<n.count;j++)if(a.fromBufferAttribute(n,j).lengthSq()<1.e-9)n.setXYZ(j,0,1,0)
  }
+ if(details)installLiftback()
 }
 
 
@@ -405,16 +413,16 @@ function tail(s) {
  let at=(u,v,o=.023)=>lamp(.012+.976*u,(.031+.318*v)*(1+.62*abs(2*u-1)**2),o);
  skin(tails,42,6,at);
  skin(stop,32,6,(u,v)=>at(.444+u*.556,.15+.68*v,.025));
- skin(s===1?rev:fogRear,24,6,(u,v)=>s===1?panel(.17+.215*u,.06+.86*v,.025):at(.055+.285*u,.22+.72*v,.025));
+ skin(s===1?rev:fogRear,24,6,(u,v)=>s===1?panel(.078+.206*u,.06+.86*v,.025):at(.055+.285*u,.22+.72*v,.025));
  for(let i=0;i<4;i++)strip(red,u=>at(u,i/4,.027),.0021,46);
  let dir=light(s>0?"tylP":"tylL",0xb20e0b,0xff7200);
  skin(dir,20,3,(u,v)=>at(.475+.456*u,.626+v*.362,.028));
  
  // Red outer cover and switchable amber lamp.
  skin(lens,42,8,(u,v)=>lamp(u,v,.027+sin(PI*v)*.003));
- const joint=[[.44,.653],[.506,.655],[.541,.678],[.584,.816],[.617,.937],[.623,1.042],[.618,1.098]];
- let spline=new T.CatmullRomCurve3(joint.map(q=>new T.Vector3(...q,0)));
- strip(gap,u=>{let p=spline.getPoint(u);return cap(false,p.x*s,p.y,.004+.03*clamp((p.y-.834)/.031)*clamp((1.068-p.y)/.028))},.0037,52);
+ part="Tailgate";
+ strip(gap,u=>{let y=.653+.448*u;return cap(false,hatchWidth(y)*s,y,.004+.03*clamp((y-.834)/.031)*clamp((1.068-y)/.028))},.0037,58);
+ part="Valance";
  let ref=(u,v)=>cap(false,s*(.572+.154*u+.014*(1-v)),.417+.033*v+.008*u,.009);
  skin(reflect,32,4,ref);frame(ref,smoke,.0023);
  for(let i=1;i<3;i++)strip(red,u=>ref(u,i/3),.0011,25)
@@ -435,12 +443,13 @@ function hatch(){
  strip(gap,u=>cap(false,mix(-.44,.44,u),.653,.003),.0035);
  strip(smoke,u=>cap(false,mix(-.41,.41,u),.96,.001),.0016);
  strip(trim,u=>cap(false,mix(-.351,.351,u),.859,.007),.0054);
- let tab=plate();tab.rotation.y=PI;tab.position.set(-2.333,.788,0);root.add(tab);
+ let tab=plate();tab.rotation.y=PI;tab.position.set(-2.333,.788,0);tab.userData.onLid=true;root.add(tab);
  inscription('MONDEO',-.456,.826,.177);inscription('2.0 TDCi',.456,.826,.136);
  badge(false,.912,.075);
  let light=(u,v,o=.01)=>cap(false,(u-.5)*(.297+.083*v),1.043+.035*v,o);
  skin(third,42,6,light);frame(light,red,.0038);
  for(let j=1;j<20;j++)strip(red,v=>light(j/20,v,.013),.001,6);
+ part="Valance";
  let valance=(u,v,o=.009)=>cap(false,mix(-.691,.691,u),.283+.072*v+.024*(2*u-1)**8,o);
  skin(trim,72,8,valance);strip(gap,u=>valance(u,1),.0036,52);
  for(let i=0;i<4;i++){
@@ -462,3 +471,297 @@ function fascias(){grilles();for(let s of [-1,1]){headlamp(s);tail(s)}hatch()}
 
 
 
+let lidMotion, cargo;
+export function setHatch(t){ if(lidMotion)lidMotion(clamp(t)) }
+export function setCargo(enabled){if(cargo)cargo.visible=Boolean(enabled)}
+
+// Five-door tailgate. Its window, wiper, inboard light clusters, number
+// plate and third brake light all move around the same roof hinge.
+const rearStation=u=>mix(-2.035,-1.151,u);
+const screenLimit=u=>mix(.618/rail(-2.035),.922,u);
+const hatchWidth=y=>interp(y,[[.653,.456],[.656,.51],[.679,.541],[.816,.584],[.937,.617],[1.042,.623],[1.098,.618]]);
+function hatchEdge(u,s){
+ return canopy(rearStation(u),s*screenLimit(u))
+}
+function rearScreen(){
+ const screen=(u,v,o=0)=>canopy(rearStation(u),(2*v-1)*screenLimit(u),o);
+ part="Tailgate";
+ skin(glass2,44,46,screen,true,"Tailgate.Glass");
+ for(let k of [0,1]){
+  let s=k*2-1;
+  skin(paint,52,8,(u,v)=>canopy(rearStation(u),s*mix(screenLimit(u),1,v)),!k,"Body");
+  skin(jet,44,4,(u,v)=>screen(u,mix(k,1-k,v*.021),.0009));
+  strip(trim,u=>screen(u,k,.001),.0038,54);
+  skin(jet,44,3,(u,v)=>screen(mix(k,1-k,v*(k?.039:.075)),u,.0007));
+  strip(gap,u=>screen(k,u,.002),.0039,46);
+ }
+ // Painted return at the base of the window.
+ skin(paint,46,3,(u,v)=>screen(v*.036,u,.002),false,"Body.Tailgate");
+ strip(trim,u=>screen(.036,u,.0032),.0031,46);
+ for(let k of [0,1])strip(trim,u=>screen(u,k,-.006),.008,54);
+ // Printed heating wires follow the curved glass.
+ const heat=mat("Ścieżki ogrzewania",0x683f2d,.6,.24);
+ for(let i=0;i<10;i++)strip(heat,u=>screen(.11+.09*i,.019+.962*u,.0004),.00055,32,4);
+}
+
+// Clip along the seam in body coordinates. Separate each triangular facet
+// that crosses it, including its interpolated normal and UV coordinates.
+function splitSeam(mesh,moving){
+ const g=mesh.geometry, attr=g.attributes, idx=g.index.array;
+ const coords=attr.position.array, normals=attr.normal.array, tex=attr.uv.array;
+ const fields=new Float32Array(attr.position.count);
+ let minF=Infinity,maxF=-Infinity;
+ for(let i=0;i<fields.length;i++){
+  let p=i*3,y=coords[p+1],v=min(y-.653,hatchWidth(y)-abs(coords[p+2]));
+  fields[i]=v;minF=min(minF,v);maxF=max(maxF,v);
+ }
+ if(minF>=0){ moving.add(mesh);return }
+ if(maxF<=0)return;
+ const sides=[0,1].map(()=>({p:[],n:[],uv:[],index:[],keys:new Map()}));
+ const emit=(side,ia,ib=ia)=>{
+  let part=sides[side];
+  if(ib<ia)[ia,ib]=[ib,ia];
+  let key=ia*fields.length+ib;
+  if(part.keys.has(key))return part.keys.get(key);
+  let t=ia===ib?0:fields[ia]/(fields[ia]-fields[ib]);
+  let index=part.p.length/3;part.keys.set(key,index);
+  for(let k=0;k<3;k++){
+   part.p.push(mix(coords[3*ia+k],coords[3*ib+k],t));
+   part.n.push(mix(normals[3*ia+k],normals[3*ib+k],t));
+  }
+  for(let k=0;k<2;k++)part.uv.push(mix(tex[2*ia+k],tex[2*ib+k],t));
+  return index
+ };
+ for(let i=0;i<idx.length;i+=3){
+  for(let side=0;side<2;side++){
+   const poly=[];
+   for(let j=0;j<3;j++){
+    let a=idx[i+j],b=idx[i+(j+1)%3];
+    if((fields[a]>=0)===Boolean(side))poly.push(emit(side,a));
+    if((fields[a]>=0)!==(fields[b]>=0))poly.push(emit(side,a,b));
+   }
+   if(poly.length>=3)sides[side].index.push(...poly.slice(0,3));
+   if(poly.length===4)sides[side].index.push(poly[0],poly[2],poly[3])
+  }
+ }
+ for(let [i,{p,n,uv,index}] of sides.entries()){
+  let out=new T.BufferGeometry();
+  let pos=new T.Float32BufferAttribute(p,3),normal=new T.Float32BufferAttribute(n,3);
+  out.setAttribute('position',pos);
+  out.setAttribute('normal',normal);
+  out.setAttribute('uv',new T.Float32BufferAttribute(uv,2));out.normalizeNormals();
+  let a=new T.Vector3(),b=a.clone(),c=a.clone(),keep=[];
+  for(let k=0;k<index.length;k+=3){
+   a.fromBufferAttribute(pos,index[k]);b.fromBufferAttribute(pos,index[k+1]);c.fromBufferAttribute(pos,index[k+2]);
+   if(b.sub(a).cross(c.sub(a)).lengthSq()>1.1e-24)keep.push(index[k],index[k+1],index[k+2])
+  }
+  out.setIndex(keep);
+  if(i){
+   let panel=new T.Mesh(out,mesh.material);panel.name=mesh.name+'.Inner';moving.add(panel)
+  }else mesh.geometry=out
+ }
+ g.dispose();
+}
+
+function installLiftback(){
+ const hinge=new T.Group(),moving=new T.Group();
+ hinge.name="Liftback hinge";moving.name="Liftback panel";
+ hinge.position.set(-1.151,1.415,0);
+ moving.position.copy(hinge.position).negate();
+ cargo=new T.Group();cargo.name="Business cargo";cargo.visible=false;
+ for(let mesh of [...root.children]){
+  if(mesh.name.startsWith('Tailgate')||mesh.name==='Body.Tailgate'||mesh.userData.onLid)moving.add(mesh);
+  else if(mesh.name==='Body.Rear'||mesh.name==='RearLamps')splitSeam(mesh,moving);
+  else if(mesh.name==="Cargo")cargo.add(mesh)
+ }
+ hinge.add(moving);root.add(hinge,cargo);
+ const supports=[];
+ const rod=(radius,length,m,name)=>{
+  let bar=new T.Mesh(new T.CylinderGeometry(radius,radius,length,14),m);
+  bar.name=name;root.add(bar);return bar
+ };
+ for(let s of [-1,1]){
+  supports.push({
+   base:new T.Vector3(-1.899,1.079,.57*s),
+   tip:new T.Vector3(-1.506,1.207,.502*s),
+   strut:rod(.013,.307,jet,"Lift support"),
+   piston:rod(.0065,.265,chrome,"Piston")
+  })
+ }
+ const yAxis=new T.Vector3(0,1,0),tipPoint=new T.Vector3(),axis=new T.Vector3();
+ lidMotion=t=>{
+  hinge.rotation.z=-t*PI*.37;
+  for(let {base,tip,strut,piston} of supports){
+   tipPoint.copy(tip).sub(hinge.position).applyQuaternion(hinge.quaternion).add(hinge.position);
+   axis.subVectors(tipPoint,base).normalize();
+   strut.position.copy(tipPoint).addScaledVector(axis,-.1535);
+   strut.quaternion.setFromUnitVectors(yAxis,axis);
+   piston.quaternion.copy(strut.quaternion);
+   let extension=base.distanceTo(tipPoint)-.294;
+   piston.position.copy(base).addScaledVector(axis,extension/2);
+   piston.scale.y=extension/.265;
+  }
+ };
+ setHatch(0)
+}
+
+function hatchTrim(){
+ const matting=mat("Wykładzina",0x292b2d,.94,0);
+ const shell=mat("Osłona bagażnika",0x242629,.64,.015);
+ const join=(a,b,t)=>a.map((x,k)=>mix(x,b[k],t));
+ const rearLip=(s,t)=>cap(false,s*hatchWidth(.653+.447*t),.653+.447*t);
+ const backEdge=(s,t)=>{
+  let p=rearLip(s,t);return [-2.233+.042*t,mix(.691,1.034,t),s*(abs(p[2])-.049)]
+ };
+ const deck=(s,t)=>{
+  let a=rearLip(s,1),b=hatchEdge(0,s);
+  let p=join(a,b,t);p[1]+=.0054*sin(PI*t);return p
+ };
+ const threshold=u=>cap(false,mix(-.456,.456,u),.653);
+ part="Tailgate";
+ // Molded inner tailgate trim, the recessed pull and the catch.
+ skin(shell,38,27,(u,v)=>{
+  let p=join(backEdge(-1,v),backEdge(1,v),u);
+  p[0]+=.012*sin(u*PI)*sin(v*PI);
+  return p
+ });
+ skin(paint,46,6,(u,v)=>join(threshold(u),join(backEdge(-1,0),backEdge(1,0),u),v));
+ skin(shell,52,9,(u,v)=>join(join(backEdge(-1,1),backEdge(1,1),u),
+   canopy(-2.035,(2*u-1)*screenLimit(0),-.037),v));
+ skin(paint,52,3,(u,v)=>canopy(-2.035,(2*u-1)*screenLimit(0),-.037*v));
+ strip(trim,u=>canopy(-2.035,(2*u-1)*screenLimit(0),-.034),.009,52);
+ box(trim,[-2.28,.671,0],[.078,.046,.128],.013);
+ box(gap,[-2.291,.643,0],[.036,.016,.052],.003);
+ box(steel,[-2.287,.641,0],[.012,.016,.016],.004);
+ box(gap,[-2.204,.764,-.23],[.045,.066,.195],.02);
+ box(shell,[-2.178,.783,-.23],[.016,.027,.192],.01);
+ box(trim,[-2.185,.879,.289],[.035,.142,.182],.018);
+ box(shell,[-2.161,.885,.289],[.015,.129,.167],.012);
+ for(let s of [-1,1]){
+  skin(paint,44,8,(u,v)=>join(rearLip(s,u),backEdge(s,u),v));
+  skin(paint,22,5,(u,v)=>join(deck(s,u),join(backEdge(s,1),canopy(-2.035,s*screenLimit(0),-.037),u),v));
+  skin(trim,44,8,(u,v)=>{let [x,y,z]=hatchEdge(u,s);
+   return [x,y-.029*sin(PI*v*.68),z-.029*v*s]});
+  strip(trim,u=>{let [x,y,z]=hatchEdge(u,s);return [x,y-.022,z-.015*s]},.014,46);
+  strip(gap,u=>{let [x,y,z]=deck(s,u);return [x,y+.001,z]},.0036,34);
+  strip(rubber,u=>{let [x,y,z]=backEdge(s,u);return [x-.012,y,z+.004*s]},.005,45);
+  // The back of the two-part rear-light units.
+  skin(smoke,30,4,(u,v)=>{
+   let y=mix(.867,1.039,u),z=hatchWidth(y)*s;
+   let p=cap(false,z,y,.027);
+   return join(p,cap(false,z,y,-.008),v)
+  });
+  oval(steel,[-1.506,1.207,.502*s],[.018,.015,.015]);
+  line(trim,[[-1.51,1.249,.577*s],[-1.51,1.228,.533*s],[-1.506,1.207,.502*s]],.011,8);
+  box(trim,[-1.197,1.382,.443*s],[.104,.039,.056],.009,[0,0,.27]);
+  box(rubber,[-2.283,.692,.455*s],[.034,.026,.026],.01)
+ }
+ strip(trim,u=>canopy(-1.16,mix(-.909,.909,u),-.018),.016,56);
+ part="Hatch jamb";
+ // Stationary aperture with deep painted flanges, seal and interior side panels.
+ for(let s of [-1,1]){
+  let inner=u=>{
+   let [x,y,z]=hatchEdge(u,s);return [x+.016*(1-u),y-(.06-.021*u),z-s*.031]
+  };
+  skin(paint,48,6,(u,v)=>join(hatchEdge(u,s),inner(u),v));
+  strip(rubber,inner,.011,48,8);
+  skin(shell,48,6,(u,v)=>{
+   let p=inner(u);return join(p,[p[0],p[1]-.022,p[2]+.054*s],v)
+  });
+  let surround=t=>{
+   let p=rearLip(s,t);return [-2.258+.122*t,mix(.692,1.036,t),p[2]-.043*s]
+  };
+  skin(paint,52,10,(u,v)=>join(rearLip(s,u),surround(u),v));
+  strip(rubber,surround,.011,56,8);
+  skin(trim,44,8,(u,v)=>{
+   let p=surround(u);
+   return join(p,[-2.048,p[1]-.017,p[2]+s*.035],v)
+  });
+  skin(paint,24,6,(u,v)=>join(deck(s,u),join(surround(1),inner(0),u),v));
+  strip(rubber,u=>join(surround(1),inner(0),u),.011,26,8);
+  box(shell,[-2.156,.832,.628*s],[.148,.339,.149],.03);
+  box(trim,[-2.054,.859,.615*s],[.137,.259,.107],.024);
+  box(shell,[-1.716,.782,.61*s],[.52,.206,.127],.028);
+  line(trim,[[-1.897,1.078,.57*s],[-1.894,1.085,.604*s],[-1.884,1.104,.651*s]],.013,12);
+  oval(chrome,[-1.899,1.079,.57*s],[.016,.016,.016]);
+  box(trim,[-1.147,1.378,.444*s],[.081,.036,.059],.009);
+  for(let x of [-1.545,-2.062]){
+   box(gap,[x,.684,.496*s],[.078,.013,.07],.005);
+   line(steel,[[x-.018,.69,.508*s],[x-.018,.698,.482*s],[x+.018,.698,.482*s],[x+.018,.69,.508*s]],.0036,13)
+  }
+  box(gap,[-1.892,.87,.565*s],[.115,.055,.04],.011);
+  box(mat("Lampka",0xe6d6af,.5,0,{emissive:0xf3c880,emissiveIntensity:.5}),[-1.893,.869,.544*s],[.09,.035,.006],.0026)
+ }
+ let thresholdInner=u=>[-2.258,.692,mix(-.413,.413,u)];
+ skin(paint,52,8,(u,v)=>join(threshold(u),thresholdInner(u),v));
+ strip(rubber,thresholdInner,.011,46,8);
+ box(trim,[-2.21,.65,0],[.136,.068,.968],.015);
+ box(shell,[-2.218,.688,0],[.085,.019,.931],.007);
+ for(let i=-31;i<=31;i++)if(abs(i)>4)box(trim,[-2.217,.698,.0145*i],[.056,.003,.004],.0008);
+ box(gap,[-2.229,.698,0],[.064,.007,.114],.003);
+ line(steel,[[-2.227,.699,-.02],[-2.227,.718,-.019],[-2.227,.718,.019],[-2.227,.699,.02]],.005,19);
+ // Close the roof's folded edge and both hinge pockets.
+ skin(paint,56,5,(u,v)=>join(canopy(-1.151,mix(-.924,.924,u)),canopy(-1.119,mix(-.873,.873,u),-.036),v));
+ strip(rubber,u=>canopy(-1.119,mix(-.873,.873,u),-.032),.012,42,8);
+ for(let s of [-1,1]){
+  box(trim,[-1.16,1.393,s*.443],[.056,.038,.067],.009);
+  box(steel,[-1.16,1.409,s*.443],[.024,.022,.074],.009);
+  box(trim,[-1.888,1.087,s*.608],[.067,.026,.062],.009,[0,0,.33]);
+  box(smoke,[-1.898,1.075,s*.587],[.047,.019,.041],.008,[0,0,.33])
+ }
+ box(matting,[-1.808,.671,0],[.743,.02,1.115],.009);
+ for(let s of [-1,1])strip(gap,u=>[-1.456-.704*u,.6816,.532*s],.0014,12);
+ box(trim,[-2.12,.682,0],[.045,.005,.129],.002);
+ box(gap,[-2.118,.685,0],[.029,.002,.104],.001);
+ loadSamples()
+}
+
+function loadSamples(){
+ part="Cargo";
+ // One document carton with lever-arch files and one zipped computer bag.
+ const kraft=mat("Tektura",0xb08856,.86,0);
+ const paper=mat("Papier",0xece7d9,.78,0);
+ const tape=mat("Okleina",0xdeb982,.66,0);
+ const bag=mat("Torba",0x22242b,.65,.04);
+ const navy=mat("Segregatory",0x29496a,.4,0);
+ const carton=[-1.82,.807,.266],w=.414;
+ box(gap,[-1.82,.682,.266],[.422,.001,.418],.0004);
+ box(gap,[-1.835,.682,-.262],[.37,.001,.475],.0004);
+ box(kraft,carton,[.417,.251,w],.006);
+ box(gap,[-1.82,.932,.266],[.393,.002,.397],.001);
+ box(kraft,[-2.027,.958,.266],[.009,.058,w],.003);
+ box(kraft,[-1.614,.958,.266],[.009,.058,w],.003);
+ for(let s of [-1,1])box(kraft,[-1.82,.958,.266+s*.204],[.407,.058,.009],.002);
+ box(tape,[-2.031,.819,.266],[.004,.089,.127],.0017);
+ box(gap,[-2.034,.826,.266],[.006,.032,.093],.009);
+ for(let j=0;j<5;j++){
+  let z=.112+j*.077;
+  box(j===3?steel:navy,[-1.823,.977,z],[.326,.143,.074],.004);
+  box(paper,[-1.823,1.049,z],[.308,.003,.057],.0013);
+  box(smoke,[-1.818,1.051,z],[.304,.001,.001],.0004);
+  box(paper,[-1.988,1.019,z],[.004,.045,.046],.001);
+  box(smoke,[-1.991,1.021,z],[.001,.006,.024],.0005);
+ }
+ const cv=document.createElement('canvas');cv.width=512;cv.height=132;let c=cv.getContext('2d');
+ c.fillStyle='#eae9e2';c.fillRect(0,0,512,132);c.fillStyle='#22262b';c.font='bold 56px Arial';c.fillText('ARCHIWUM',16,67);
+ c.font='32px Arial';c.fillText('Faktury',17,111);
+ c.fillStyle='#29496a';c.fillRect(335,0,177,132);c.fillStyle='#f5f5f0';c.font='bold 57px Arial';c.fillText('2008',357,88);
+ let labelMap=new T.CanvasTexture(cv);labelMap.colorSpace=T.SRGBColorSpace;labelMap.anisotropy=4;
+ let label=add(new T.PlaneGeometry(.247,.062),mat("Etykieta",0xffffff,.73,0,{map:labelMap}));
+ label.position.set(-2.033,.743,.266);label.rotation.y=-PI*.5;
+ let x=-1.835,z=-.262;
+ box(trim,[x,.688,z],[.342,.011,.44],.005);
+ box(bag,[x,.769,z],[.367,.164,.478],.032);
+ box(trim,[x,.844,z],[.355,.042,.467],.019);
+ box(bag,[x-.019,.867,z],[.279,.03,.431],.014);
+ for(let [h,matl] of [[.797,smoke],[.819,trim],[.827,jet]])strip(matl,u=>{
+  let t=u*PI*2;return [x+.183*Math.sign(cos(t))*pow(abs(cos(t)),.205),h,z+.237*Math.sign(sin(t))*pow(abs(sin(t)),.205)]
+ },.0031,76);
+ for(let s of [-1,1]){
+  box(jet,[x-.182,.763,z+.095*s],[.018,.072,.048],.006);
+  box(steel,[x-.19,.774,z+.095*s],[.013,.021,.036],.004)
+ }
+ line(trim,[[x-.195,.773,z-.096],[x-.232,.782,z-.081],[x-.234,.782,z+.081],[x-.195,.773,z+.096]],.014,25);
+ box(gap,[x-.095,.882,z],[.008,.003,.339],.001);
+ box(steel,[x-.096,.885,z-.12],[.015,.007,.033],.003)
+}

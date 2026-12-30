@@ -1,46 +1,258 @@
-import {chromium} from 'playwright';
+// npm test -- [output-dir] [--quick] [--desktop|--mobile]
+// Set LIVE_URL to test a deployment. The same UI assertions run on the local build.
+import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import {resolve} from 'node:path';
-import {mkdirSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
-let dir=process.argv[2]||"shots";mkdirSync(dir,{recursive:true});
-const b=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
-try{
-const p=await b.newPage({viewport:{width:1440,height:880},hasTouch:true});let errors=[];
-p.on("console",msg=>{if(msg.type()==='error')errors.push(msg.text());console.log(msg.text())});p.on("pageerror",err=>{console.log(err);errors.push(err.message)});
-await p.goto(pathToFileURL(resolve('Mondeo-2008.html')).href);await p.waitForFunction(()=>!!window.mondeo,null,{timeout:15000});
-let info=()=>p.evaluate(()=>window.mondeo.info());
-async function shot(name,ui=false){
- await p.waitForFunction(()=>!window.mondeo.info().dirty,null,{timeout:9000});
- let stats=await info();assert(stats.triangles>100000);console.log(name,stats.triangles,stats.calls);
- if(ui)await p.screenshot({path:dir+'/'+name+'.jpg',quality:93});
- else {
-  const style=await p.addStyleTag({content:'header,footer,aside{display:none!important}'});
-  await p.screenshot({path:dir+'/'+name+'.jpg',quality:95});await style.evaluate(s=>s.remove())
- }
-}
-await shot('studio',true);
-async function select(i){await p.locator('nav button').nth(i).click();assert.equal((await info()).current,i)}
-for(let i of [0,2,3,4,1,5,6,7]){
- await select(i);await shot(['front3q','side','rear3q','front','back','driver','radio','grid'][i])
-}
-await select(2);await p.click('#night');assert((await info()).night);await p.click('#lights');await p.click('[data-lamp=stop]');await p.click('[data-lamp=mgla]');await p.click('[data-lamp=cofania]');await p.click('#signals button:nth-child(2)');assert.equal((await info()).signal,2);await shot('menu',true);await p.click('#signals button:nth-child(2)');await p.click('#lights');await shot('nightback');
-await select(0);await p.click('#lights');await p.click('[data-lamp=drogowe]');await p.click('[data-lamp=halogeny]');await p.click('#lights');await shot('nightfront');
-await p.click('#scene');await p.click('#home');assert(!(await info()).signal);assert(!(await info()).night);
-await p.mouse.move(450,410);await p.mouse.down();await p.mouse.move(740,380,{steps:4});await p.mouse.up();await p.mouse.wheel(0,-160);await shot('orbit');
-await p.click('#restore');await p.click('#scene');await p.locator('#materials button').nth(1).click();await shot('clay');await p.locator('#materials button').nth(2).click();await shot('zebra');await p.click('#home');
-for(let [width,height] of [[390,844],[360,640],[844,390],[320,568],[1280,800]]){
- await p.setViewportSize({width,height});await select(0);await shot('mobile'+width,true);
- assert(await p.evaluate(()=>Array.from(document.querySelectorAll('nav button,.tools>button')).every(b=>{let r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})));
- if(width===390){await select(7);await shot('mobilegrid',true);await select(5);await shot('mobileinside',true)}
-}
-await p.setViewportSize({width:390,height:844});await p.getByRole('button',{name:'Kratka'}).tap();
-assert.equal((await info()).current,7);await p.getByRole('button',{name:'Przód ¾'}).tap();assert.equal((await info()).current,0);
-await p.click('#scene');await p.click('#spin');assert((await info()).spin);
-await p.touchscreen.tap(240,360);assert(!(await info()).spin);
-await p.click('#scene');const [file]=await Promise.all([p.waitForEvent('download',{timeout:45000}),p.click('#save')]);
-assert.equal(file.suggestedFilename(),'Mondeo-2008.glb');assert.equal(await file.failure(),null);
-assert.deepEqual(errors,[]);console.log('OK');
-}finally{await b.close()}
+import { mkdir, open } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
+const args = process.argv.slice(2);
+const dir = resolve(args.find(s => !s.startsWith('-')) || 'shots');
+const quick = args.includes('--quick');
+const base = new URL(process.env.LIVE_URL || pathToFileURL(resolve('Mondeo-2008.html')));
+const url = new URL(base);
+url.searchParams.set('debug', '1');
+url.searchParams.set('lang', 'pl');
+url.searchParams.set('view', 'front3q');
+const views = ['front3q','front','side','rear3q','rear','top','detail','driver','passenger','cockpit','grid','boot'];
+const cabin = new Set(['driver','passenger','cockpit','grid']);
+await mkdir(dir, {recursive:true});
 
+async function check(browser, touch) {
+  const prefix = touch ? 'mobile-' : '';
+  const viewport = touch ? {width:390, height:844} : {width:1360, height:840};
+  const page = await browser.newPage({
+    viewport, isMobile:touch, hasTouch:touch, deviceScaleFactor:1,
+    locale:'pl-PL', acceptDownloads:true
+  });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message.slice(0,300)));
+  page.on('console', m => { if (m.type()==='error') errors.push(m.text().slice(0,300)); });
+  page.on('response', r => { if (r.status()>=400) errors.push(r.status()+' '+r.url().slice(0,180)); });
+  page.setDefaultTimeout(60000);
+  // Capture just what the page writes. Never read or modify the system clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      async writeText(text){window.copiedScene=text;}
+    }});
+  });
+  const info = () => page.evaluate(() => window.mondeo.info);
+  const press = async selector => {
+    const btn=page.locator(selector);
+    if (touch) await btn.tap(); else await btn.click();
+  };
+  const waitDraw = wall => page.waitForFunction(old => window.mondeo.info.wall>old,wall);
+  async function ready(target) {
+    const res = await page.goto(target.href,{waitUntil:'domcontentloaded'});
+    if (res) assert.ok(res.ok(),res.status()+' '+target);
+    await page.waitForFunction(()=>window.mondeo?.info.wall>0||document.body.dataset.state==='error');
+    assert.equal(await page.getAttribute('body','data-state'),'ready',errors.join('\n'));
+    assert.equal((await page.textContent('#err')).trim(),'');
+    assert.deepEqual(errors,[]);
+  }
+  async function shot(name) {
+    await page.screenshot({path:join(dir,prefix+name+'.jpg'),quality:92,timeout:90000});
+    const s=await info();
+    console.log(prefix+name,'view='+s.mode,'draws='+s.wall);
+  }
+  async function select(name) {
+    const wall=(await info()).wall;
+    await press('nav [data-key="'+name+'"]');
+    await waitDraw(wall);
+    const s=await info();
+    assert.equal(s.mode,name);
+    assert.equal(s.inside,cabin.has(name),name+' camera');
+    assert.ok(s.position.every(Number.isFinite));
+  }
+  async function choose(key,value='toggle') {
+    const selector='[data-setting="'+key+'"][data-value="'+value+'"]';
+    await press(selector);
+    if (value!=='toggle') assert.equal(await page.getAttribute(selector,'aria-pressed'),'true',key+'='+value);
+  }
+  async function layout() {
+    const invalid = await page.evaluate(() => {
+      const problems=[];
+      if(document.body.scrollWidth>innerWidth+1 || document.body.scrollHeight>innerHeight+1) problems.push('overflow');
+      for(const b of document.querySelectorAll('nav button,#tools button,#language,#gallery')){
+        const r=b.getBoundingClientRect();
+        if(r.width && r.height && getComputedStyle(b).visibility!=='hidden' &&
+           (r.left<-.5 || r.top<-.5 || r.right>innerWidth+.5 || r.bottom>innerHeight+.5))
+          problems.push(b.id||b.dataset.key);
+      }
+      return problems;
+    });
+    assert.deepEqual(invalid,[],JSON.stringify(page.viewportSize())+' layout '+invalid.join(', '));
+  }
+  async function drag() {
+    const before=(await info()).position;
+    if (touch) {
+      const cdp=await page.context().newCDPSession(page);
+      for(const [type,x] of [['touchStart',100],['touchMove',164],['touchMove',212],['touchEnd',0]])
+        await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:335}]:[]});
+      await cdp.detach();
+    } else {
+      await page.mouse.move(460,420);await page.mouse.down();
+      await page.mouse.move(545,455);await page.mouse.up();
+    }
+    await page.waitForFunction(p=>window.mondeo.info.position.some((x,i)=>Math.abs(x-p[i])>.001),before);
+  }
+  async function boot() {
+    await select('boot');
+    await page.waitForFunction(()=>window.mondeo.info.hatch>.99);
+    const wasLoaded=(await info()).cargo;
+    await press('#cargo');
+    assert.equal((await info()).cargo,!wasLoaded);
+    if(wasLoaded) await press('#cargo');
+    await shot('boot');
+    await select('rear3q');
+    assert.ok((await info()).hatch>.99,'Changing the camera must not close the hatch');
+    await press('#hatch');
+    await page.waitForFunction(()=>window.mondeo.info.hatch<.01);
+    await press('#home');
+  }
+  async function lampsAndWeather() {
+    await select('rear');
+    await press('#lights');
+    for(const beam of ['drl','park','low','high']){
+      await choose('beam',beam);
+      assert.ok((await info()).lamps[beam],beam);
+    }
+    await choose('fog','front');
+    assert.equal((await info()).lamps.rearFog,false);
+    await choose('fog','both');
+    await choose('brake');await choose('reverse');
+    let lights=(await info()).lamps;
+    assert.ok(lights.fog && lights.rearFog && lights.brake && lights.reverse);
+    await choose('signal','hazard');
+    for(const phase of [false,true])
+      await page.waitForFunction(v=>window.mondeo.info.lamps.left===v && window.mondeo.info.lamps.right===v,phase);
+    for(const side of ['left','right']) {
+      await choose('signal',side);
+      await page.waitForFunction(k=>window.mondeo.info.lamps[k]&&!window.mondeo.info.lamps[k==='left'?'right':'left'],side);
+    }
+    await choose('signal','none');
+    await choose('fog','off');await choose('beam','auto');
+    await press('#worldTab');
+    await choose('period','night');await choose('weather','wet');
+    assert.ok((await info()).lamps.low);
+    await press('#close');await shot('brakes');
+    await select('driver');
+    await press('#world');
+    await choose('period','day');await choose('weather','clear');
+    assert.ok((await info()).lamps.drl);
+    for (const weather of ['cloud','fog','snow','rain']) {
+      await choose('weather',weather);
+      const s=await info();assert.equal(s.weather,weather);
+      if(weather!=='cloud')assert.ok(s.lamps.low,weather);
+    }
+    await page.waitForFunction(()=>window.mondeo.info.moving);
+    await choose('period','dusk');
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#settings').isHidden());
+    assert.equal((await info()).mode,'driver');
+    await shot('rain');
+    await press('#world');
+    for(const value of ['slow','fast','intermittent','off','auto'])await choose('wipers',value);
+    await choose('period','auto');
+    assert.ok(['day','dusk','night'].includes((await info()).period));
+    await press('#close');await press('#home');
+    await page.waitForFunction(()=>!window.mondeo.info.moving);
+    const s=await info();
+    assert.equal(s.period,'studio');assert.equal(s.weather,'clear');
+    assert.equal(s.mode,'front3q');assert.ok(!Object.values(s.lamps).some(Boolean));
+    for(const [key,state] of [['h','signal'],['b','brake'],['f','fog'],['l','beam'],['n','period'],['w','wipers']]){
+      const old=await page.evaluate(k=>window.mondeo.options[k],state);
+      await page.keyboard.press(key);
+      assert.notEqual(await page.evaluate(k=>window.mondeo.options[k],state),old,'shortcut '+key);
+    }
+    await press('#home');
+  }
+  async function saveAndShare() {
+    await select('side');
+    await press('#world');
+    for(const value of ['1','2','0']) {
+      const n=(await info()).wall;
+      await page.selectOption('#materials',value);
+      await waitDraw(n);
+      assert.equal(await page.inputValue('#materials'),value);
+    }
+    await press('#share');
+    await page.waitForFunction(()=>!!window.copiedScene);
+    const copied=new URL(await page.evaluate(()=>window.copiedScene));
+    assert.equal(copied.searchParams.get('view'),'side');
+    const [file] = await Promise.all([page.waitForEvent('download',{timeout:90000}),press('#save')]);
+    assert.match(file.suggestedFilename(),/\.glb$/i);
+    assert.equal(await file.failure(),null);
+    const glb=await open(await file.path(),'r');
+    try {
+      const header=Buffer.alloc(12);await glb.read(header,0,12,0);
+      assert.equal(header.toString('ascii',0,4),'glTF');
+      assert.equal(header.readUInt32LE(4),2);
+      assert.equal(header.readUInt32LE(8),(await glb.stat()).size);
+    } finally {await glb.close();}
+    if(await page.locator('#settings').isVisible())await press('#close');
+  }
+  try {
+    await ready(url);
+    assert.equal((await info()).mode,'front3q');
+    const keys=await page.locator('nav [data-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.key));
+    for(const key of views)assert.ok(keys.includes(key),'Missing camera '+key);
+    const back=new URL(await page.getAttribute('#gallery','href'),page.url());
+    assert.equal(back.pathname,'/');
+    if(base.protocol==='https:')assert.equal(back.origin,base.origin);
+    await layout();await shot('front3q');
+    await press('#language');
+    assert.equal(await page.getAttribute('html','lang'),'en');
+    assert.match(await page.textContent('[data-key="driver"]'),/Driver/i);
+    assert.match(await page.textContent('#gallery'),/Gallery/i);
+    await press('#language');
+    assert.equal(await page.getAttribute('html','lang'),'pl');
+    assert.match(await page.textContent('[data-key="driver"]'),/Kierowca/i);
+    for(const key of quick||touch?['driver','grid','rear3q']:views.slice(1,-1)){
+      await select(key);
+      if(!quick && (!touch||key==='driver'||key==='grid'))await shot(key);
+    }
+    await boot();await drag();
+    await press('#spin');assert.equal((await info()).spin,true);
+    await press('#home');assert.equal((await info()).spin,false);
+    const start=(await info()).position;
+    await press('#plus');assert.notDeepEqual((await info()).position,start);
+    await press('#minus');
+    if(!quick&&!touch){
+      await lampsAndWeather();
+      await saveAndShare();
+    }
+    if(touch){
+      await press('#lights');await choose('beam','auto');await press('#worldTab');
+      await choose('period','night');assert.ok((await info()).lamps.low);
+      await shot('settings');await press('#close');await press('#home');
+      for (const [width,height] of [[320,568],[844,390],[390,844]]){
+        const n=(await info()).wall;
+        await page.setViewportSize({width,height});await waitDraw(n);await layout();
+      }
+    }
+    if(!quick){
+      const link=new URL(url);
+      for(const [k,v] of Object.entries({lang:'en',view:'rear',period:'dusk',weather:'wet',beam:'auto',brake:'1',rearFog:'1'}))link.searchParams.set(k,v);
+      await ready(link);
+      const s=await info();
+      assert.equal(s.mode,'rear');assert.equal(s.period,'dusk');assert.equal(s.weather,'wet');
+      assert.ok(s.lamps.brake && s.lamps.low && s.lamps.rearFog);
+      assert.equal(await page.getAttribute('html','lang'),'en');
+      await shot('deeplink');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('OK',touch?'mobile':'desktop',base.href);
+  } catch(e) {
+    console.error('Page errors:',errors);
+    await shot('failure').catch(()=>{});
+    throw e;
+  } finally {await page.close();}
+}
+
+const browser=await chromium.launch({executablePath:process.env.CHROME||undefined,
+  args:['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader']});
+try {
+  if(!args.includes('--mobile')) await check(browser,false);
+  if(!args.includes('--desktop')) await check(browser,true);
+} finally { await browser.close(); }

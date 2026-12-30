@@ -1,6 +1,8 @@
 # Ford Mondeo Mk4 Trend 2.0 TDCi, rocznik 2008
 
-Pierwsza wersja interaktywna. Pięciodrzwiowy liftback przed liftingiem, lakier Sea Grey Metallic, silnik 140 KM, sześciobiegowa skrzynia ręczna. Odwzorowanie polskiego auta flotowego. Wersja wyposażenia, opony 215/55 R16, wzór kołpaków, radio 6000CD, fotele materiałowe, układ 2+2 z podłokietnikiem i mocowanie przegrody są doborem do rekonstrukcji. Numer WE 487HK jest fikcyjny. Wyróżnik WE oznacza Warszawę-Mokotów. Nie potwierdzono konkretnej daty wydania takiej serii ani polskiej homologacji N1 tej konfiguracji.
+[Otwórz model w galerii](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl)
+
+Pięciodrzwiowy liftback przed liftingiem, lakier Sea Grey Metallic, silnik 140 KM, sześciobiegowa skrzynia ręczna. Odwzorowanie polskiego auta flotowego. Wersja wyposażenia, opony 215/55 R16, wzór kołpaków, radio 6000CD, fotele materiałowe, układ 2+2 z podłokietnikiem i mocowanie przegrody są doborem do rekonstrukcji. Numer WE 487HK jest fikcyjny. Wyróżnik WE oznacza Warszawę-Mokotów. Nie potwierdzono konkretnej daty wydania takiej serii ani polskiej homologacji N1 tej konfiguracji.
 
 ## Budowanie i uruchamianie
 
@@ -21,13 +23,23 @@ Test zapisuje zrzuty do shots. Inny katalog można wskazać poleceniem `node tes
 ## Obsługa
 
 - Przeciągnięcie obraca widok. W środku rozglądasz się z wybranego miejsca. Kółko myszy lub gest dwoma palcami zmienia zbliżenie.
-- Klawisze 1–8 przełączają widoki. Plus i minus sterują zbliżeniem. Escape zamyka panel.
-- Księżyc przełącza dzień i noc. Panel lamp steruje światłami. W trybie nocnym domyślnie włączają się światła mijania. Kolejne przełączenie przywraca dzień, zachowując wybór świateł.
-- Panel ustawień zawiera widok lakieru, surową bryłę, pasy kontrolne, automatyczny obrót, reset i zapis GLB.
+- 12 kamer obejmuje m.in. reflektor, widoki kierowcy i pasażera, konsolę środkową, kratkę i bagażnik. Klawisze 1–9 i 0 wybierają pierwsze dziesięć ujęć. Plus i minus zmieniają zbliżenie. Escape zamyka panel, a poza panelem wraca do widoku z przodu.
+- Klapa (T) otwiera lub zamyka cały tył wraz z szybą. Ładunek (C) przełącza zestaw z teczką i pudłem segregatorów. Zmiana kamery zachowuje stan klapy. Widok bagażnika automatycznie ją otwiera.
+- Panel świateł daje dostęp do trybów reflektorów (L), kierunkowskazów, awaryjnych (H), przeciwmgielnych (F), stopu (B) i cofania. Tryb dzienny jest symulacją oświetlenia w tym egzemplarzu.
+- Scena pozwala wybrać porę dnia (N), pogodę, natężenie deszczu, wycieraczki (W), materiał diagnostyczny i eksport GLB. Automatyczna pora dnia jest przybliżeniem na podstawie położenia słońca w Warszawie. „Kopiuj link” zapisuje wybraną kamerę i ustawienia, bez ręcznej korekty obrotu i zoomu.
+- Gotowe sceny to [Dostawa](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=delivery), [Powrót nocą](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=return) i [Pierwszy śnieg](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=winter).
+
+## Publikacja i testy
+
+Do katalogu site/ford-mondeo-mk4/index.html repozytorium vps-playground trafia wynik kompilacji z czystego repozytorium. Metadane generator zawierają pierwsze 12 znaków identyfikatora rewizji. Podgląd z parametrem debug=1 udostępnia w konsoli obiekt window.mondeo. Test opublikowanej wersji można uruchomić poleceniem
+
+```sh
+LIVE_URL=https://lab.cichocki.co.uk/ford-mondeo-mk4/ node test.mjs shots --quick
+```
 
 ## Geometria
 
-Współrzędne w metrach. Oś X biegnie w kierunku przodu, Y pionowo do góry, Z w prawo pojazdu. Początek układu jest w połowie odległości między osiami na poziomie jezdni. Zmiany profilu i przekrojów należy wprowadzać w exterior.js. W pliku wheels.js są koła, kołpaki i znaki tablicy. W interior.js znajduje się kabina wraz z przegrodą. Główna scena znajduje się w main.js. Wymiary weryfikuje się na poszyciu Body, oponach i lusterkach. Zewnętrzny obrys z oprawką tablicy i anteną jest większy.
+Współrzędne w metrach. Oś X biegnie w kierunku przodu, Y pionowo do góry, Z w prawo pojazdu. Początek układu jest w połowie odległości między osiami na poziomie jezdni. Zmiany profilu i przekrojów należy wprowadzać w exterior.js. W pliku wheels.js są koła, kołpaki i znaki tablicy. W interior.js znajduje się kabina wraz z przegrodą. Główna scena znajduje się w viewer.mjs. Wymiary weryfikuje się na poszyciu Body, oponach i lusterkach. Zewnętrzny obrys z oprawką tablicy i anteną jest większy.
 
 ## Kontrola kształtu
 

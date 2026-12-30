@@ -19,7 +19,7 @@ const trim=mat("Tworzywo",0x16181a,.51,.08),gap=mat("Szczelina",0x080a0c,.83,0),
  glass=mat("Szkło",0x243b44,.136,.4,{transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide}),
  glass2=glass.clone(),rubber=mat("Uszczelka",0x14171b,.46),
  mirror=mat("Lusterko",0xb9c8cf,.09,1);
-glass2.name="Szkło tylne";glass2.opacity=.39;
+glass2.name="Szkło tylne";glass2.opacity=.61;glass2.envMapIntensity=.24;
 export const bulbs={};
 function light(name,c,l,r=.24,m=.4){
  const b=mat(name,c,r,m,{emissive:l,emissiveIntensity:0});bulbs[name]=b;return b;
@@ -75,9 +75,14 @@ const bot=x=>interp(x,[[B,.314],[-1.86,.269],[-1.42,.232],[-.97,.218],[.88,.216]
 const swell=(x,y)=>Math.hypot(abs(x)-1.425,max(0,y-.316));
 function width(x,y) {
  let h=topEdge(x),l=belt(x),q=(y-bot(x))/(l-bot(x)),d=swell(x,y);
- let mid=interp(x,[[B,.817],[-1.84,.855],[-1.43,.897],[-1,.902],[-.35,.906],[.64,.91],[1.4,.906],[F,.864]]);
+ let mid=interp(x,[[B,.842],[-1.96,.851],[-1.84,.862],[-1.43,.897],[-1,.902],[-.35,.906],[.64,.91],[1.4,.906],[F,.864]]);
  let base=interp(q,[[0,-.062],[.04,-.036],[.09,-.024],[.208,-.028],[.226,-.031],[.26,-.024],[.44,-.011],[.8,.002],[.97,.001],[1,0]]);
  if(y>l)base=interp((y-l)/(h-l),[[0,0],[.09,-.011],[.33,-.025],[.7,-.043],[1,-.071]]);
+ // The rear corner narrows at the valance, without a second flare below the lamp.
+ if(x<-1.79){
+  const roll=interp(y,[[.26,-.077],[.325,-.048],[.406,-.028],[.443,-.02],[.54,-.009],[.72,.002],[.86,.001],[1,0]]);
+  base=mix(base,roll,clamp((-1.79-x)/.22)*clamp((1.012-y)/.075))
+ }
  let w=mix(mid+base,.94-.035*clamp((.463-y)/.243),interp(d,[[.346,1],[.37,.989],[.45,.34],[.491,.055],[.514,0],[1,0]])*clamp((x-B)/.21)*clamp((F-x)/.21));
  return min(.940,w);
 }
@@ -90,12 +95,17 @@ function capHeight(f,z){
 }
 function endX(f,y){
  return f?interp(y,[[.14,2.222],[.2,2.272],[.255,2.299],[.45,2.345],[.493,2.35],[.57,2.34],[.69,2.307],[.81,2.22],[.88,2.16]]):
- interp(y,[[.16,-2.239],[.23,-2.285],[.294,-2.343],[.39,-2.403],[.414,-2.403],[.55,-2.428],[.595,-2.42],[.642,-2.37],[.841,-2.36],[.866,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.34],[1.11,-2.365]]);
+ interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.349],[.324,-2.38],[.411,-2.411],[.438,-2.414],
+ [.45,-2.42],[.522,-2.428],[.602,-2.421],[.635,-2.412],[.648,-2.395],[.653,-2.382],[.675,-2.375],[.841,-2.36],[.866,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.34],[1.11,-2.365]]);
 }
 function cap(f,z,y,off=0){
  let x=f?F:B, w=width(x,y),t=clamp(abs(z)/w);
  let k=f?sqrt(max(0,1-pow(t,3.45))):sqrt(max(0,1-pow(t,5.1)));
- let recess=f?0:.068*clamp((.372-.47*max(0,.872-y)-abs(z))/.044)*clamp((.877-y)/.025)*clamp((y-.697)/.022);
+ const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+ // Rounded trapezoid with straight returns at the sides of the plate recess.
+ const edge=.37-.42*(.866-y)-abs(z),low=y-.69;
+ const corner=(edge+low-Math.hypot(edge-low,.015))*.5;
+ let recess=f?0:.058*ease(corner/.041)*ease((.873-y)/.022);
  return [mix(x,endX(f,y)+recess,k)+(f?1:-1)*off*(.19+.81*k),y,z+Math.sign(z)*off*(1-k)];
 }
 function sheet() {
@@ -122,7 +132,7 @@ function sheet() {
  }
  for(let f of [false,true]){
   let x=f?F:B;
-  skin(paint,128,90,(u,v)=>{
+  skin(paint,f?128:244,f?90:154,(u,v)=>{
    let t=sin((u-.5)*PI),yt=capHeight(f,t*width(x,topEdge(x)));
    let y=mix(bot(x)+(f?-.037:-.051)*(1-t*t),mix(yt,topEdge(x),pow(t,24)),v);
    return cap(f,t*width(x,y),y);
@@ -254,8 +264,12 @@ function greenhouse(){
   strip(trim,arm,.007,44);line(trim,[canopy(.899,j?.03:-.745,.009),arm(.26),arm(.5)],.008)
  }
  part="Tailgate";
- let arm=u=>canopy(-1.932+.021*sin(PI*u),mix(.204,.886,u),.013);
- strip(trim,arm,.009,42);line(trim,[canopy(-1.959,0,.01),canopy(-1.934,.051,.023),arm(.59)],.011);
+ const arm=(u,o=.012)=>canopy(-1.914+.046*u+.009*sin(PI*u),mix(.201,.776,u),o);
+ strip(rubber,u=>arm(u,.006),.005,44);
+ strip(trim,u=>arm(u),.0068,44);
+ oval(trim,canopy(-1.946,0,.013),[.03,.017,.024]);
+ line(trim,[canopy(-1.946,0,.022),canopy(-1.922,.071,.027),arm(.55,.019)],.009);
+ box(trim,arm(.55,.018),[.025,.016,.056],.004);
  part="Wipers";
  oval(jet,canopy(-.691,0,.006),[.059,.018,.036]);
  line(trim,[canopy(-.69,0,.005),[-.754,1.555,0],[-.962,1.722,0]],.0042,20);
@@ -384,53 +398,67 @@ function headlamp(s) {
  line(gap,[side(F,.635,s,.001),cap(true,s*width(F,.656)*.994,.656,.001),lower],.0025,15);
 }
 
+// Coordinates shared by the reflector stack, the lens and the quarter-panel seam.
+// A single curved wrap avoids a rectangular patch where the lens turns onto the side.
 function tail(s) {
  part="RearLamps";
- const lamp=(u,v,o=.012)=>{
-  let t=1-(1-u)**1.65;
-  let h=interp(t,[[0,.912],[.068,.957],[.418,1.035],[.524,1.049],[.719,1.025],[1,.962]]);
-  let y=mix(.859+.014*t,h,v);
-  let z=s*width(B,y)*(.445+.5548*t+.048*(1-t)*v);
-  return cap(false,z,y,o)
+ const top=u=>interp(u,[[0,.876],[.043,.94],[.225,1.014],[.397,1.041],[.52,1.027],[.785,.972],[.941,.941],[1,.92]]);
+ const lamp=(u,v,o=.009)=>{
+  const y=mix(.859+.009*u,top(u),v);
+  const w=width(B,y),z=mix(.361+.023*v,w,1-(1-u)**2);
+  const p=cap(false,s*z,y,o);
+  p[0]+=.022*u**5*(1-(2*v-1)**4*.36);
+  return p
  };
- skin(red,56,16,lamp);frame(lamp,gap,.0047);
- const wing=(u,v,o=.012)=>{
-   let p=lamp(1,v,o),y=p[1]+.023*u*v,x=mix(p[0],-2.031+.013*v,u);
-   return [x,y,mix(p[2],s*(width(x,y)+.005),u)]
+ skin(red,76,22,lamp);frame(lamp,gap,.0028);
+ const bandTop=u=>Math.min(.921,top(u)-.003);
+ const band=(u,v,o=.014)=>lamp(u,(.004+v*(bandTop(u)-.863-.009*u))/(top(u)-.859-.009*u),o);
+ skin(tails,72,7,band);
+ skin(stop,38,6,(u,v)=>band(.392+u*.548,.075+v*.84,.016));
+
+ if(s<0)skin(fogRear,30,5,(u,v)=>band(.056+.251*u,.12+.75*v,.016));
+ for(let i=1;i<=3;i++)strip(red,u=>band(.014+.957*u,i*.244,.016),.00115,52);
+ // E86005: indicator above stop/tail. Keep the split clear of both moving edges.
+ const bright=(u,v,o=.015)=>{
+  const k=.081+u*.779,lo=.927+.0015*Math.cos(u*PI);
+  const hi=Math.max(lo+.001,top(k)-.025-.017*(2*u-1)**6);
+  return lamp(k,(mix(lo,hi,v)-.859-.009*k)/(top(k)-.859-.009*k),o)
  };
- skin(red,14,8,wing);skin(tails,14,3,(u,v)=>wing(u,v*.32+.064,.018));
- strip(gap,v=>wing(1,v),.003);for(let k of [0,1])strip(gap,u=>wing(u,k),.003);
- let panel=(u,v,o=.021)=>{
-  let upper=interp(u,[[0,.35],[.38,.815],[.48,.833],[.691,.706],[1,.408]]);
-  let t=.064+.884*u;
-  return lamp(t,mix(.363+.037*(1-u)**2+.018*u*u,upper,v),o)
- };
- skin(steel,52,8,panel);
- for(let i=1;i<39;i++){
-  let u=i/40;
-  strip(i%2?rib:chrome,v=>panel(u,v,.023),.0022,8)
+ skin(steel,72,14,bright);
+ const dir=light(s>0?"tylP":"tylL",0xa6a9ac,0xff5100,.22,.48);
+ skin(dir,45,12,(u,v)=>bright(.386+.583*u,.036+v*.928,.017));
+ if(s>0)skin(rev,26,9,(u,v)=>bright(.05+.235*u,.05+.9*v,.017));
+ // Prismatic facets under the clear lens.
+ const prism=mat("Pryzmat klosza",0xb5bdc3,.29,.57,{vertexColors:true});
+ const facet=skin(prism,66,19,(u,v)=>bright(u,v,.0171+.001*((Math.round(u*66)+Math.round(v*19))%2)));
+ const colors=[];
+ for(let j=0;j<=19;j++)for(let i=0;i<=66;i++){
+  const intensity=.17+.81*((i+j)%2);
+  colors.push(intensity,intensity,intensity)
  }
- let at=(u,v,o=.023)=>lamp(.012+.976*u,(.031+.318*v)*(1+.62*abs(2*u-1)**2),o);
- skin(tails,42,6,at);
- skin(stop,32,6,(u,v)=>at(.444+u*.556,.15+.68*v,.025));
- skin(s===1?rev:fogRear,24,6,(u,v)=>s===1?panel(.078+.206*u,.06+.86*v,.025):at(.055+.285*u,.22+.72*v,.025));
- for(let i=0;i<4;i++)strip(red,u=>at(u,i/4,.027),.0021,46);
- let dir=light(s>0?"tylP":"tylL",0xb20e0b,0xff7200);
- skin(dir,20,3,(u,v)=>at(.475+.456*u,.626+v*.362,.028));
- 
- // Red outer cover and switchable amber lamp.
- skin(lens,42,8,(u,v)=>lamp(u,v,.027+sin(PI*v)*.003));
+ facet.geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+ // Transmit the flashing / reversing bulb through the clear prismatic cover.
+ prism.transparent=true;prism.opacity=.55;prism.depthWrite=false;
+ frame(bright,rib,.00115);
+ skin(lens,72,16,(u,v)=>lamp(u,v,.019+.003*sin(PI*v)));
  part="Tailgate";
- strip(gap,u=>{let y=.653+.448*u;return cap(false,hatchWidth(y)*s,y,.004+.03*clamp((y-.834)/.031)*clamp((1.068-y)/.028))},.0037,58);
+ strip(gap,u=>{
+  const y=.653+.448*u;
+  const lensStep=clamp((y-.844)/.015)*clamp((1.062-y)/.022);
+  return cap(false,hatchWidth(y)*s,y,.003+.019*lensStep)
+ },.0036,116);
  part="Valance";
- let ref=(u,v)=>cap(false,s*(.572+.154*u+.014*(1-v)),.417+.033*v+.008*u,.009);
- skin(reflect,32,4,ref);frame(ref,smoke,.0023);
- for(let i=1;i<3;i++)strip(red,u=>ref(u,i/3),.0011,25)
+ // Upper bumper joint turns in toward the wheel arch under the lamp.
+ const joint=new T.CatmullRomCurve3([[-2.075,.87],[-2.058,.797],[-2.046,.757],[-2.035,.742],[-2.01,.737],[-1.89,.735],[-1.80,.72],[-1.71,.67],[-1.659,.612],[-1.653,.59]].map(([x,y])=>new T.Vector3(x,y,0)));
+ strip(gap,t=>{let {x,y}=joint.getPoint(t);return side(x,y,s,.001)},.00195,56);
+ const ref=(u,v,o=.005)=>cap(false,s*(.57+.153*u+.009*(1-v)*(2*u-1)),.458-.031*v+.004*(2*u-1)**6*v,o);
+ skin(reflect,32,5,ref);frame(ref,trim,.0026);
+ for(let i=1;i<4;i++)strip(red,u=>ref(u,i/4,.007),.0012,25)
 }
 function inscription(str,z,y,w) {
  const cv=document.createElement('canvas');cv.width=512;cv.height=96;
  let c=cv.getContext('2d');c.textAlign='center';c.textBaseline='middle';
- c.font='bold italic 87px Arial';c.letterSpacing='5px';c.lineWidth=7;c.strokeStyle='#272c31';c.strokeText(str,256,50,497);
+ c.font='bold 78px Arial';c.letterSpacing='11px';c.lineWidth=7;c.strokeStyle='#272c31';c.strokeText(str,256,50,497);
  let grad=c.createLinearGradient(0,11,0,84);
  ['#fff','#aeb3ba','#fefefe','#515354','#fff'].forEach((q,i)=>grad.addColorStop(i*.25,q));
  c.fillStyle=grad;c.fillText(str,256,47,497);
@@ -440,24 +468,34 @@ function inscription(str,z,y,w) {
 }
 function hatch(){
  part="Tailgate";
- strip(gap,u=>cap(false,mix(-.44,.44,u),.653,.003),.0035);
- strip(smoke,u=>cap(false,mix(-.41,.41,u),.96,.001),.0016);
+ strip(gap,u=>cap(false,mix(-.458,.458,u),.653,.003),.0035);
+ strip(smoke,u=>cap(false,mix(-.431,.431,u),.96,.001),.0016);
  strip(trim,u=>cap(false,mix(-.351,.351,u),.859,.007),.0054);
  let tab=plate();tab.rotation.y=PI;tab.position.set(-2.333,.788,0);tab.userData.onLid=true;root.add(tab);
- inscription('MONDEO',-.456,.826,.177);inscription('2.0 TDCi',.456,.826,.136);
+ inscription('MONDEO',-.454,.826,.202);inscription('2.0 TDCi',.456,.826,.136);
  badge(false,.912,.075);
  let light=(u,v,o=.01)=>cap(false,(u-.5)*(.297+.083*v),1.043+.035*v,o);
- skin(third,42,6,light);frame(light,red,.0038);
- for(let j=1;j<20;j++)strip(red,v=>light(j/20,v,.013),.001,6);
+ skin(red,42,6,light);frame(light,gap,.0027);
+ // Five W5W bulbs behind the red lens, attached to the hatch.
+ for(let j=-2;j<=2;j++){
+  const pos=cap(false,.058*j,1.061,.011);
+  oval(third,pos,[.004,.0125,.024]);
+ }
+ skin(lens,44,8,(u,v)=>light(u,v,.016));
  part="Valance";
- let valance=(u,v,o=.009)=>cap(false,mix(-.691,.691,u),.283+.072*v+.024*(2*u-1)**8,o);
+ let valance=(u,v,o=.009)=>cap(false,(.70-.038*v**4)*(2*u-1),.276+.072*v-.011*v*(2*u-1)**6,o);
  skin(trim,72,8,valance);strip(gap,u=>valance(u,1),.0036,52);
  for(let i=0;i<4;i++){
   let z=(i-1.5)*.239;
   let opening=(u,v)=>cap(false,z+(u-.5)*.186,.317+(.013*(2*v-1))*min(1,.31+sin(u*PI)*2.8),.014);
   skin(gap,20,4,opening);frame(opening,jet,.0019);
  }
- strip(smoke,u=>cap(false,mix(-.738,.738,u),.438,.002),.0018,62);
+ strip(smoke,u=>cap(false,mix(-.78,.78,u),.458,.002),.00125,90);
+ // Tow-eye cover on the right of the lower bumper.
+ strip(smoke,u=>{
+  const rounded=q=>Math.sign(q)*Math.pow(abs(q),.5);
+  return cap(false,.337+.027*rounded(cos(u*PI*2)),.412+.024*rounded(sin(u*PI*2)),.0012)
+ },.0011,48);
  let capDoor=u=>{
   let f=t=>Math.sign(t)*pow(abs(t),.64);
   let x=-1.49+.091*f(cos(2*PI*u)),y=.967+.063*f(sin(2*PI*u));
@@ -490,9 +528,9 @@ function rearScreen(){
  for(let k of [0,1]){
   let s=k*2-1;
   skin(paint,52,8,(u,v)=>canopy(rearStation(u),s*mix(screenLimit(u),1,v)),!k,"Body");
-  skin(jet,44,4,(u,v)=>screen(u,mix(k,1-k,v*.021),.0009));
+  skin(jet,44,4,(u,v)=>screen(u,mix(k,1-k,v*.032),.0009));
   strip(trim,u=>screen(u,k,.001),.0038,54);
-  skin(jet,44,3,(u,v)=>screen(mix(k,1-k,v*(k?.039:.075)),u,.0007));
+  skin(jet,44,3,(u,v)=>screen(mix(k,1-k,v*(k?.07:.09)),u,.0007));
   strip(gap,u=>screen(k,u,.002),.0039,46);
  }
  // Painted return at the base of the window.
@@ -517,7 +555,8 @@ function splitSeam(mesh,moving){
  }
  if(minF>=0){ moving.add(mesh);return }
  if(maxF<=0)return;
- const sides=[0,1].map(()=>({p:[],n:[],uv:[],index:[],keys:new Map()}));
+ const colors=attr.color?.array;
+ const sides=[0,1].map(()=>({p:[],n:[],uv:[],rgb:[],index:[],keys:new Map()}));
  const emit=(side,ia,ib=ia)=>{
   let part=sides[side];
   if(ib<ia)[ia,ib]=[ib,ia];
@@ -528,6 +567,7 @@ function splitSeam(mesh,moving){
   for(let k=0;k<3;k++){
    part.p.push(mix(coords[3*ia+k],coords[3*ib+k],t));
    part.n.push(mix(normals[3*ia+k],normals[3*ib+k],t));
+   if(colors)part.rgb.push(mix(colors[3*ia+k],colors[3*ib+k],t));
   }
   for(let k=0;k<2;k++)part.uv.push(mix(tex[2*ia+k],tex[2*ib+k],t));
   return index
@@ -544,11 +584,12 @@ function splitSeam(mesh,moving){
    if(poly.length===4)sides[side].index.push(poly[0],poly[2],poly[3])
   }
  }
- for(let [i,{p,n,uv,index}] of sides.entries()){
+ for(let [i,{p,n,uv,rgb,index}] of sides.entries()){
   let out=new T.BufferGeometry();
   let pos=new T.Float32BufferAttribute(p,3),normal=new T.Float32BufferAttribute(n,3);
   out.setAttribute('position',pos);
   out.setAttribute('normal',normal);
+  if(colors)out.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
   out.setAttribute('uv',new T.Float32BufferAttribute(uv,2));out.normalizeNormals();
   let a=new T.Vector3(),b=a.clone(),c=a.clone(),keep=[];
   for(let k=0;k<index.length;k+=3){

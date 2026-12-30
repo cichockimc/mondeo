@@ -90,7 +90,7 @@ export function makeLighting(car,scene){
     glow('park',-2.374,.891,s*.665,.254,0xff0603,.16,back);
     glow('park',-2.41,.892,s*.452,.246,0xff0402,.14,back,true);
     glow('brake',-2.357,.894,s*.706,.4,0xff0301,.77,back);
-    glow(turn,-2.338,.918,s*.747,.304,0xff8804,.91,back);
+    glow(turn,-2.335,.957,s*.702,.241,0xff8804,.91,back);
     // Two lights in the painted projection over the Polish rear plate.
     const lamp=new T.Mesh(new T.BoxGeometry(.021,.004,.068),
       new T.MeshStandardMaterial({name:'Plate_lamp',color:0x79766b,emissive:0xffd697,emissiveIntensity:0}));
@@ -103,7 +103,7 @@ export function makeLighting(car,scene){
   pool('rearFog',-2.93,-.509,2.59,1.35,0xff0401,.65,true);
   glow('reverse',-2.4,.953,.529,.33,0xffedcf,.81,[-1,0,.12],true);
   glow('rearFog',-2.416,.9,-.509,.415,0xff0401,.92,[-1,0,-.1],true);
-  glow('brake',-2.368,1.061,0,.738,0xff0301,.61,[-1,0,0],true,true);
+  glow('brake',-2.368,1.061,0,.578,0xff0301,.36,[-1,0,0],true,true);
 
   const position=l=>l.park?.57:0;
   const levels={

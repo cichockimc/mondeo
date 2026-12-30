@@ -207,6 +207,23 @@ async function check(browser, touch) {
       return ends.sort();
     },number);
     assert.deepEqual(plateEnds,[-1,1],'Registration on front and rear');
+    // E86005: turn signals are in the clear, stationary upper chamber.
+    const rear=await page.evaluate(()=>{
+      const out={};
+      window.mondeo.car.traverse(o=>{
+        if(!o.isMesh||!['tylL','tylP','stop','trzeci'].includes(o.material.name))return;
+        o.geometry.computeBoundingBox();
+        const {min,max}=o.geometry.boundingBox;
+        (out[o.material.name]??=[]).push({bottom:min.y,top:max.y,onLid:o.parent.name==='Liftback panel'});
+      });
+      return out;
+    });
+    for(const side of ['tylL','tylP']){
+      assert.equal(rear[side].length,1);
+      assert.equal(rear[side][0].onLid,false);
+      assert.ok(rear.stop.every(s=>!s.onLid && s.top<rear[side][0].bottom));
+    }
+    assert.equal(rear.trzeci[0].onLid,true);
     const keys=await page.locator('nav [data-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.key));
     for(const key of views)assert.ok(keys.includes(key),'Missing camera '+key);
     const back=new URL(await page.getAttribute('#gallery','href'),page.url());

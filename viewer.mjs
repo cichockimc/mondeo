@@ -13,8 +13,8 @@ const V=T.Vector3, origin=new V(0,.72,0)
 const presets={
  front3q:['Przód ¾',1.13,.254,-1],front:['Przód',1,.105,0],side:['Profil',0,.063,-1],
  rear3q:['Tył ¾',-1.04,.248,1],rear:['Tył',-1,.111,0],
- top:['Góra',.061,1,-.004],detail:['Reflektor',1,.26,-.31],driver:['Kierowca',[-.31,1.145,-.374],[.75,.83,-.28]],passenger:['Pasażer',[-.29,1.145,.38],[.69,.769,0]],
- cockpit:['Kokpit',[-.38,.995,0],[.45,.70,0]],grid:['Kratka',[-.038,1.13,0],[-1.15,.807,0]],boot:['Bagażnik',-1,.15,-.29]
+ top:['Góra',.061,1,-.004],detail:['Reflektor',1,.26,-.31],driver:['Kierowca',[-.35,1.115,-.374],[.71,.777,-.28]],passenger:['Pasażer',[-.29,1.145,.38],[.69,.769,0]],
+ cockpit:['Kokpit',[-.404,1.004,0],[.45,.70,0]],grid:['Kratka',[-.038,1.13,0],[-1.15,.807,0]],boot:['Bagażnik',-1,.15,-.29]
 }
 const query=new URLSearchParams(location.search)
 const valid=l=>l==='pl'||l==='en'
@@ -278,7 +278,7 @@ function show(){
  eye=new V(...x);const v=new V(...y).sub(eye).normalize()
  heading=Math.atan2(v.z,v.x);tilt=Math.asin(v.y);look=[0,0]
  if(portrait&&key==='driver')heading-=.102
- camera.fov=portrait?98:Math.min(77,Math.max(58,37*w/h));camera.updateProjectionMatrix();lookAt()
+ camera.fov=portrait?98:Math.min(77,Math.max(key==='cockpit'||key==='driver'?60:58,37*w/h));camera.updateProjectionMatrix();lookAt()
  }else if(key==='boot'){
    controls.target.set(-1.9,1.2,0)
    controls.minDistance=1.12;controls.maxDistance=12

@@ -155,8 +155,8 @@ export function makeLighting(car,scene){
     const points=[[-7,-2],[0,-2],[0,-5],[7,0],[0,5],[0,2],[-7,2]].map(([u,v])=>[u*s,v]);
     indicator(s<0?'DashTurn_L':'DashTurn_R',s<0?'left':'right',s*.038,.047,points,0x24ff6c);
   }
-  indicator('Dash_high','high',.003,-.056,[[-3,-5],[-3,5],[1,5],[4,4],[5,2],[5,-2],[4,-4],[1,-5]],0x267eff);
-  for(let j=-1;j<=1;j++)indicator('Dash_high','high',-.0045,-.056+j*.0032,[[-3,-.62],[3,-.62],[3,.62],[-3,.62]],0x267eff);
+  indicator('Dash_high','high',.003,.031,[[-3,-5],[-3,5],[1,5],[4,4],[5,2],[5,-2],[4,-4],[1,-5]],0x267eff);
+  for(let j=-1;j<=1;j++)indicator('Dash_high','high',-.0045,.031+j*.0032,[[-3,-.62],[3,-.62],[3,.62],[-3,.62]],0x267eff);
 
   let scale=1,active={};
   function apply(state,phase=true){

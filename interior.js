@@ -807,14 +807,48 @@ export function interior(parent) {
     upholstery(back,(u,t)=>[u*(.169-.023*t),.027+.34*t,-.072-.013*u*u-.011*Math.sin(PI*t)],true);
     soft(back,cloth,s*.187,.218,-.029,.101,.436,.142);
     headrest(cab,.414*s,1.063,1.285,.209,.142);
-    box(bench,black,.618*s,.347,-.083,.043,.261,.008).rotation.z=-s*.115;
-    box(bench,black,.632*s,.47,-.044,.059,.018,.092,.008);
-    box(cab,red,.199*s,.541,1.032,.038,.021,.034,.005);
+    // Two outboard retractors. Follow the bolster down to the sill anchor.
+    const strap=material(0x1a1b1d,.94);
+    const ribbon=[[.639,1.007,1.23],[.609,.973,1.196],[.569,.89,1.143],
+      [.548,.747,1.092],[.543,.636,1.043],[.525,.535,1.009],[.53,.493,1.003]];
+    const pts=[],idx=[];
+    ribbon.forEach(([x,y,z],i)=>{
+      for(const d of [-.021,.021])pts.push((x+d)*s,y,z+.29*d);
+      if(i)idx.push(2*i-2,2*i-1,2*i,2*i,2*i-1,2*i+1)
+    });
+    const web=new T.BufferGeometry();
+    web.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+    web.setIndex(idx);web.computeVertexNormals();
+    strap.side=T.DoubleSide;
+    add(cab,web,strap,0,0,0);
+    for(const d of [-.02,.02])hose(cab,trim,ribbon.map(([x,y,z])=>[(x+d)*s,y,z+d*.29]),.00085,24);
+    box(cab,dark,.679*s,.982,1.257,.166,.072,.114,.021);
+    box(cab,black,.637*s,1.009,1.227,.071,.025,.063,.009);
+    const tab=group(cab,.545*s,.748,1.074,-.29);
+    box(tab,black,0,0,0,.053,.037,.023,.006);
+    box(tab,key,-s*.036,-.01,0,.023,.023,.005,.002);
+    box(tab,black,-s*.038,-.01,-.002,.008,.012,.003);
+    const lock=group(cab,.199*s,.537,1.032,-.39);
+    box(lock,black,0,0,0,.051,.059,.053,.008);
+    box(lock,red,0,.028,-.008,.036,.013,.029,.004);
+    box(lock,trim,0,.029,.014,.033,.009,.007,.002);
+    for(const y of [.134,.208,.282]){
+      const t=(y-.027)/.34;
+      hose(back,cloth,[-1,-.5,0,.5,1].map(u=>[u*(.169-.023*t),y,-.0735-.013*u*u-.011*Math.sin(PI*t)]),.0012,10);
+    }
+    for(const t of [.36,.66])hose(seat,cloth,[-1,-.5,0,.5,1].map(u=>[.17*u,.0034+.012*u*u+.009*(1-t),-.221+.412*t]),.0018,9);
+    soft(bench,cloth,.187*s,.22,-.076,.089,.39,.115);
   }
-  box(bench,dark,0,.217,-.067,.296,.437,.03,.014);
-  box(bench,cloth,0,.218,-.079,.285,.423,.056,.026);
-  box(bench,dark,0,.408,-.108,.067,.019,.011,.005);
-  box(cab,cloth,0,.557,.938,.254,.084,.312,.034);
+  // Folded-down centre armrest, hinge pins and the shadowed recess behind it.
+  box(bench,dark,0,.221,-.076,.293,.407,.026,.011);
+  box(bench,carpet,0,.22,-.092,.266,.368,.021,.009);
+  box(bench,trim,0,.398,-.103,.066,.019,.011,.005);
+  for(const s of [-1,1]){
+    rod(cab,trim,[.111*s,.571,1.067],[.145*s,.571,1.067],.024,18);
+    hose(cab,cloth,[[.11*s,.612,1.059],[.115*s,.611,.976],[.114*s,.611,.807],[.103*s,.607,.77]],.0021,18)
+  }
+  box(cab,cloth,0,.567,.921,.249,.092,.329,.036);
+  box(cab,dark,0,.567,.755,.113,.021,.008,.003);
   // Door trims
   for(const s of [-1,1]) {
     // Door cards are modelled in elevation, front of car to the left for +z glass.

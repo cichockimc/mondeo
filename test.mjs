@@ -1,6 +1,7 @@
 // npm test -- [output-dir] [--quick] [--desktop|--mobile]
 // Set LIVE_URL to test a deployment. The same UI assertions run on the local build.
 import { chromium } from 'playwright';
+import { frostIndicator } from './interior.js';
 import assert from 'node:assert/strict';
 import { mkdir, open } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -14,8 +15,9 @@ const url = new URL(base);
 url.searchParams.set('debug', '1');
 url.searchParams.set('lang', 'pl');
 url.searchParams.set('view', 'front3q');
-const views = ['front3q','front','side','rear3q','rear','top','detail','driver','passenger','cockpit','grid','boot'];
-const cabin = new Set(['driver','passenger','cockpit','grid']);
+const views = ['front3q','front','side','rear3q','rear','top','detail','driver','passenger','cockpit','grid','boot','gauges'];
+const cabin = new Set(['driver','passenger','cockpit','grid','gauges']);
+assert.deepEqual([-2,0,3,4,5].map(frostIndicator),['red','amber','amber','amber','']);
 await mkdir(dir, {recursive:true});
 
 async function check(browser, touch) {
@@ -167,6 +169,52 @@ async function check(browser, touch) {
     await press('#hatch');
     await page.waitForFunction(()=>window.mondeo.info.hatch<.01);
     await press('#home');
+  }
+  // The painted controls and the framing must survive a view switch on
+  // both phone and desktop. Test them in one browser turn, before a new draw.
+  async function instruments() {
+    const result=await page.evaluate(()=>{
+      const {car,camera,select,settings}=window.mondeo;
+      const dial=car.getObjectByName('Interior diesel cluster');
+      const gear=car.getObjectByName('Interior six-speed pattern');
+      const ctx=dial.material.map.image.getContext('2d');
+      const ink=(x,y)=>{
+        const [r,g]=ctx.getImageData(x,y,1,1).data;
+        return g>200?'green':r>200?g>120?'amber':'red':'off';
+      };
+      const states=[];
+      settings.set('beam','auto');
+      for(const [weather,fog] of [['fog','front'],['snow','both'],['rain','off'],['clear','off']]){
+        settings.set('weather',weather);settings.set('fog',fog);
+        states.push([ink(427,265),ink(336,242),ink(302,406),ink(373,406)]);
+      }
+      settings.reset();
+      const bottom=Math.min(document.querySelector('nav').getBoundingClientRect().top,
+        innerWidth<=760&&innerWidth<=innerHeight?document.querySelector('#tools').getBoundingClientRect().top:innerHeight);
+      const bounds=(key,mesh)=>{
+        select(key);camera.updateMatrixWorld(true);
+        const p=mesh.geometry.attributes.position,pt=camera.position.clone(),xs=[],ys=[];
+        for(let i=0;i<p.count;i++){
+          pt.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).project(camera);
+          xs.push((1+pt.x)*innerWidth/2);ys.push((1-pt.y)*innerHeight/2);
+        }
+        return {left:Math.min(...xs),right:Math.max(...xs),bottom:Math.max(...ys)};
+      };
+      const driver=bounds('driver',gear),passenger=bounds('passenger',gear);
+      const gauges=bounds('gauges',dial);
+      const trim=car.getObjectByName('Interior quarter window trim');
+      return {states,driver,passenger,gauges,bottom,width:innerWidth,trim:!!trim};
+    });
+    assert.deepEqual(result.states,[['amber','green','green','off'],['red','green','green','amber'],
+      ['off','green','off','off'],['off','off','off','off']]);
+    assert.ok(result.trim);
+    for(const view of [result.driver,result.passenger,result.gauges]){
+      assert.ok(view.bottom<result.bottom && view.left>0 && view.right<result.width,JSON.stringify(result));
+    }
+    // Check projected text size rather than width alone. On landscape
+    // phones the height above the controls limits the size of the dials.
+    const projectedFont=(result.gauges.right-result.gauges.left)*25/1400;
+    assert.ok(projectedFont>=Math.min(9,result.width*.016),'Small cluster readout: '+projectedFont);
   }
   async function lampsAndWeather() {
     await select('rear');
@@ -321,9 +369,10 @@ async function check(browser, touch) {
     await press('#language');
     assert.equal(await page.getAttribute('html','lang'),'pl');
     assert.match(await page.textContent('[data-key="driver"]'),/Kierowca/i);
-    for(const key of quick||touch?['driver','grid','rear3q']:views.slice(1,-1)){
+    await instruments();
+    for(const key of quick||touch?['driver','gauges','grid','rear3q']:views.filter(k=>k!=='front3q'&&k!=='boot')){
       await select(key);
-      if(!quick && (!touch||key==='driver'||key==='grid'))await shot(key);
+      if(!quick && (!touch||key==='driver'||key==='grid'||key==='gauges'))await shot(key);
     }
     await boot();await drag();
     await press('#spin');assert.equal((await info()).spin,true);

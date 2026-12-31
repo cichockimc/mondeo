@@ -479,7 +479,7 @@ export function interior(parent) {
     const sections=[[.682,.925],[.69,1.012],[.708,1.031],[.746,1.037],[.77,1.044],[.798,1.058],[.81,1.058],[.815,.902]];
     const sill=(u,t)=>{
       const [x,y]=sections[Math.round(t*(sections.length-1))];
-      return [side*(x-.061*u**3),y+.018*u,1.174+.657*u];
+      return [side*(x-.061*u**3-.045),y+.018*u,1.174+.657*u];
     };
     surface(cab,quarter,26,sections.length-1,sill);
     hose(cab,dark,Array.from({length:10},(_,i)=>sill(i/9,5/7)),.004,18);

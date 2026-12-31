@@ -75,6 +75,9 @@ const belt=x=>topEdge(x)-interp(x,[[B,.087],[-1.72,.104],[-.25,.093],[.86,.094],
 const bot=x=>interp(x,[[B,.314],[-1.86,.269],[-1.42,.232],[-.97,.218],[.88,.216],[1.425,.224],[F,.224]]);
 const swell=(x,y)=>Math.hypot(abs(x)-1.425,max(0,y-.316));
 const ease=x=>clamp(x)**2*(3-2*clamp(x));
+// Curl the skirt in below the bumper beam. Leave the wheel opening and
+// the maximum overhang on the original body stations.
+const skirt=(x,y,t=1)=>y+ease((-1.783-x)/(-1.783-B))*ease((.50-y)/.166)*(.03+.037*(1-t*t));
 const doorHandles=[-1.022,.006];
 const gripY=x=>belt(x)-.055;
 function handPocket(x,y){
@@ -108,6 +111,12 @@ function width(x,y) {
   let extent=ease((1.27-abs(x))/.32);
   body=mid+mix(base,panel,extent)-inset*ends;
  }
+ // Continue the tumblehome through the rear shoulder. The belt and roof
+ // use the same section, so the quarter window and filler stay seated.
+ if(x<-.85){
+  const taper=interp(x,[[B,.074],[-1.80,.071],[-1.56,.058],[-1.25,.034],[-.85,0]]);
+  body-=taper*interp(y,[[.72,0],[.865,.255],[.954,.397],[.999,.506],[1.038,.779],[1.087,1]]);
+ }
  // Keep a nearly straight chamfer between the wheel opening and the outer fold.
  let lip=.94109-.037*ease((.478-y)/.26);
  if(d>=.62)return body-handPocket(x,y);
@@ -126,14 +135,15 @@ function capHeight(f,z){
 }
 function endX(f,y){
  return f?interp(y,[[.14,2.224],[.193,2.278],[.256,2.296],[.424,2.343],[.491,2.35],[.557,2.336],[.635,2.296],[.705,2.237],[.76,2.173],[.829,2.078]]):
- interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.332],[.336,-2.379],[.367,-2.403],[.413,-2.411],[.443,-2.413],
+ interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.322],[.336,-2.355],[.367,-2.38],[.413,-2.405],[.443,-2.413],
  [.459,-2.422],[.52,-2.42735],[.604,-2.42735],[.63,-2.424],[.643,-2.413],[.667,-2.395],[.695,-2.386],[.76,-2.377],[.838,-2.365],
  [.865,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.355],[1.11,-2.365]]);
 }
 function cap(f,z,y,off=0){
  let x=f?F:B, w=width(x,y),t=clamp(abs(z)/w);
- let k=f?sqrt(max(0,1-pow(t,3.45))):sqrt(max(0,1-pow(t,5.1)));
- const ease=t=>{t=clamp(t);return t*t*(3-2*t)};
+ // A tighter return down the flanks leaves the central plate recess flat.
+ const power=f?3.45:5.1-(1.89+.54*ease((.852-y)/.4))*ease((t-.46)/.47);
+ let k=sqrt(max(0,1-pow(t,power)));
  // Rounded trapezoid with straight returns at the sides of the plate recess.
  const edge=.37-.42*(.866-y)-abs(z),low=y-.69;
  const corner=(edge+low-Math.hypot(edge-low,.015))*.5;
@@ -144,6 +154,28 @@ function cap(f,z,y,off=0){
   recess+=.009*ease(cut/.124)*ease((y-1.019)/.029)*ease((1.098-y)/.019)
  }
  return [mix(x,endX(f,y)+recess,k)+(f?1:-1)*off*(.19+.81*k),y,z+Math.sign(z)*off*(1-k)];
+}
+// The hood, wing and nose meet at one corner with three independent grids.
+// Give their boundary a common rolled section, retaining each patch's winding.
+function blendWingNormals(){
+ const n=new T.Vector3(),section=new T.Vector3();
+ for(const mesh of root.children){
+  if(mesh.name!=="Body"||mesh.material!==paint)continue;
+  const {position:p,normal}=mesh.geometry.attributes;
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   if(x<1.54||x>2.11||y<.76||abs(z)<.691)continue;
+   const h=topEdge(min(x,F))-.19*max(0,x-F);
+   const w=ease((.29-abs(x-F))/.21)*ease((abs(z)-.691)/.095)*ease((y-h+.057)/.039);
+   if(!w)continue;
+   const side=ease((abs(z)-.688)/.156);
+   section.set(.21+.52*max(0,x-F),1-.32*side,Math.sign(z)*(.82*side+6*max(0,h-y))).normalize();
+   n.fromBufferAttribute(normal,i);
+   if(n.dot(section)<0)section.negate();
+   n.lerp(section,w).normalize();
+   normal.setXYZ(i,n.x,n.y,n.z)
+  }
+ }
 }
 function sheet() {
  part="Body";
@@ -160,7 +192,7 @@ function sheet() {
     let lo=n%2?.315+.358*sin(PI*u):bot(x);
     let row=n!==2?v:v<=.6875?v*.80/.6875:.8+(v-.6875)*.2/.3125;
     let y=j?mix(b,topEdge(x),v):mix(lo,b,row);
-    return side(x,y,s)
+    return side(x,n===0?skirt(x,y):y,s)
    },s<0);
   }
   for(let axle of [-1.425,1.425]){
@@ -181,6 +213,7 @@ function sheet() {
   const panel=skin(paint,f?noseSegments:244,f?130:154,(u,v)=>{
    let t=sin((u-.5)*PI),yt=capHeight(f,t*width(x,topEdge(x)));
    let y=mix(bot(x)+(f?-.055:-.051)*(1-t*t),mix(yt,topEdge(x),pow(t,24)),v);
+   if(!f)y=skirt(x,y,t);
    return cap(f,t*width(x,y),y);
   },!f,f?"Body":"Body.Rear");
   // Keep the die's original normals on the visible perimeter. Only the
@@ -223,20 +256,26 @@ function sheet() {
       buffer.setXYZ(p,c.x,c.y,c.z)
      }
     };
-    smooth(hoodNormals,l,5);smooth(noseNormals,k,8)
+    smooth(hoodNormals,l,9);smooth(noseNormals,k,8)
    }
   }else skin(paint,96,48,surface,false,"Body.Rear");
   if(f)for(let s of [-1,1]){
-   // Keep a single station where the bonnet shut line meets the lamp rim.
-   const joint=u=>surface(.5+s*mix(.481,bonnetStation/2,u**1.42),u);
+   // Sweep the shut line inboard around the shoulder of the headlamp.
+   const rim=bonnetStation+.036;
+   const joint=u=>surface(.5+s*mix(.481,rim/2,u**2.5),u);
    strip(gap,joint,.00235,72);
-   const y0=joint(1)[1],y1=lightUpper(footFromWidth(bonnetStation));
-   strip(gap,v=>{const y=mix(y0,y1,v);return cap(true,s*bonnetStation*width(F,y),y,.001+.006*v)},.0024,12);
+   const y0=joint(1)[1];
+   strip(gap,v=>{
+    const t=mix(rim,bonnetStation,v*(1.35-.35*v));
+    const y=mix(y0,lightUpper(footFromWidth(t)),v);
+    return cap(true,s*t*width(F,y),y,.0003+.0067*v*v)
+   },.00235,20);
    const [x,y,z]=surface(.5+s*.222,.056);
    oval(rubber,[x,y+.003,z],[.019,.008,.011],[0,0,-.083]);
    oval(jet,[x-.005,y+.008,z],[.014,.006,.009],[0,0,-.132])
   }
  }
+ blendWingNormals();
  part="Floor";box(trim,[.058,.235,0],[3.735,.072,1.33],.027);
  for(let [x,d] of [[0,2.12],[1.936,.302],[-1.962,.349]])box(trim,[x,x<0?.379:.293,0],[d,.123,x<0?1.304:1.501],.035);
 }
@@ -810,11 +849,11 @@ function hatch(){
  for(let i=1;i<=3;i++)strip(red,u=>light(.032+.936*u,i/4,.0154),.00077,38);
  skin(tailCover,44,8,(u,v)=>light(u,v,.016));
  part="Valance";
- let valance=(u,v,o=.009)=>cap(false,(.72-.037*v**6)*(2*u-1),.28+.07*v-.016*v*(2*u-1)**6,o);
+ let valance=(u,v,o=.009)=>cap(false,(.648-.023*v**6)*(2*u-1),.329+.057*v+.009*(2*u-1)**6,o);
  skin(trim,72,8,valance);strip(gap,u=>valance(u,1),.0036,52);
  for(let i=0;i<4;i++){
   let z=(i-1.5)*.239;
-  let opening=(u,v)=>cap(false,z+(u-.5)*(.186-.012*(2*v-1)**4),.317+.012*(2*v-1),.014);
+  let opening=(u,v)=>cap(false,z+(u-.5)*(.186-.012*(2*v-1)**4),.356+.011*(2*v-1),.014);
   skin(gap,20,10,opening);frame(opening,jet,.0019);
  }
  strip(smoke,u=>cap(false,mix(-.798,.798,u),.453,.002),.00125,90);

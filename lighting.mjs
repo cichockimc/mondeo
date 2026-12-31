@@ -96,13 +96,13 @@ export function makeLighting(car,scene){
       new T.MeshStandardMaterial({name:'Plate_lamp',color:0x79766b,emissive:0xffd697,emissiveIntensity:0}));
     lamp.visible=false;lamp.name='Plate_light';effects.add(lamp);
     plateLights.push({lamp,position:new T.Vector3(-2.365,.852,s*.15)});
+    // Both tailgate connectors (C4LS35/36) carry reverse and rear fog.
+    // The illuminated footprints overlap in the middle of the road.
+    pool('reverse',-3.43,s*.528,3.85,2.03,0xffeed2,.34,true);
+    pool('rearFog',-2.93,s*.509,2.59,1.35,0xff0401,.50,true);
+    glow('reverse',-2.4,.953,s*.529,.33,0xffedcf,.81,[-1,0,s*.12],true);
+    glow('rearFog',-2.416,.9,s*.509,.415,0xff0401,.92,[-1,0,s*.1],true);
   }
-  // The inner housings, reverse on the passenger side and red fog on
-  // the driver's side, rotate with the hatch instead of the fixed bumper.
-  pool('reverse',-3.43,.528,3.85,2.03,0xffeed2,.47,true);
-  pool('rearFog',-2.93,-.509,2.59,1.35,0xff0401,.65,true);
-  glow('reverse',-2.4,.953,.529,.33,0xffedcf,.81,[-1,0,.12],true);
-  glow('rearFog',-2.416,.9,-.509,.415,0xff0401,.92,[-1,0,-.1],true);
   glow('brake',-2.368,1.061,0,.578,0xff0301,.36,[-1,0,0],true,true);
 
   const position=l=>l.park?.57:0;

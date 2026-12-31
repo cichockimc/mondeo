@@ -222,6 +222,7 @@ function show(){
    catch{window.prompt(lang==='pl'?'Link do sceny':'Scene link',link.href)}
  }
  function reset(){
+   wx.reset()
    lift(0);cargo=false;syncCargo();coating(0);$('intensity').value=65
    settings.reset();select('front3q')
  }
@@ -264,17 +265,43 @@ function show(){
  schedule()}
  const openPoints=[]
  for(let x of [-3.02,-1.18])for(let z of [-.8,.8])openPoints.push(new V(x,2.42,z))
- const fitPoints=()=>goal?[...probes,...openPoints]:probes
- function distance(dir,maxW,maxH){
- const right=new V().crossVectors(camera.up,dir).normalize(),up=new V().crossVectors(dir,right)
- let far=0,tan=Math.tan(T.MathUtils.degToRad(camera.fov/2))
- for(let pt of fitPoints()){
- let p=pt.clone().sub(origin)
- far=Math.max(far,p.dot(dir)+Math.max(Math.abs(p.dot(up))/(tan*maxH),Math.abs(p.dot(right))/(tan*maxW*camera.aspect)))}
- return far
+ // Fit at the current angle. A head-on distance cuts both bumpers off
+ // when orbiting to the side on a narrow phone. Keep manual dolly as a
+ // ratio to the fitted distance, even when the near limit intervenes.
+ const openProbes=probes.concat(openPoints)
+ let orbit=null
+ function fitOrbit(dir,scale){
+   const {points,maxW,maxH,targetX,targetY}=orbit
+   const right=new V().crossVectors(camera.up,dir).normalize()
+   const up=new V().crossVectors(dir,right),rel=new V()
+   const tan=Math.tan(T.MathUtils.degToRad(camera.fov/2))
+   const width=tan*camera.aspect*maxW,height=tan*maxH
+   let dist=0
+   for(const point of points){
+     rel.subVectors(point,origin)
+     dist=Math.max(dist,rel.dot(dir)+Math.max(Math.abs(rel.dot(right))/width,Math.abs(rel.dot(up))/height))
+   }
+   // Centre the fitted silhouette before applying the user's zoom.
+   const unit=innerHeight/(2*tan)
+   let left=Infinity,rightmost=-Infinity,top=Infinity,bottom=-Infinity
+   for(const point of points){
+     rel.subVectors(point,origin)
+     const factor=unit/(dist-rel.dot(dir)),x=rel.dot(right)*factor,y=-rel.dot(up)*factor
+     left=Math.min(left,x);rightmost=Math.max(rightmost,x)
+     top=Math.min(top,y);bottom=Math.max(bottom,y)
+   }
+   baseX=(innerWidth+left+rightmost)*.5-targetX
+   baseY=(innerHeight+top+bottom)*.5-targetY
+   baseDistance=dist
+   controls.maxDistance=Math.max(15,dist*2)
+   orbit.dir=dir;orbit.scale=scale
+   orbit.radius=T.MathUtils.clamp(dist*scale,controls.minDistance,controls.maxDistance)
+   camera.position.copy(origin).addScaledVector(dir,orbit.radius)
+   layout()
  }
  function select(key,manual=true){
  if(!Object.hasOwn(presets,key))key='front3q'
+ orbit=null
  mode=key;setSpin(false);touch.clear();if(key==='boot'&&manual)lift(1);origin.set(goal?-.245:0,goal?1.145:.72,0)
  let [name,x,y,z]=presets[key];inside=Array.isArray(x)
  coating(surface)
@@ -284,9 +311,9 @@ function show(){
  camera.clearViewOffset();camera.aspect=w/h;camera.zoom=1
  main.classList.toggle('inside',inside);main.classList.toggle('closeup',key==='detail')
  controls.enabled=!inside
- controls.minAzimuthAngle=key==='detail'?.45:-Infinity
- controls.maxAzimuthAngle=key==='detail'?2.84:Infinity
- controls.minPolarAngle=key==='detail'?.42:.055
+ controls.minAzimuthAngle=key==='boot'?-Math.PI/2-.74:key==='detail'?.45:-Infinity
+ controls.maxAzimuthAngle=key==='boot'?-Math.PI/2+.74:key==='detail'?2.84:Infinity
+ controls.minPolarAngle=key==='boot'?1.14:key==='detail'?.42:.055
  for(const button of nav.children)button.setAttribute('aria-pressed',button.dataset.key===key)
  shadow.visible=!inside;renderer.toneMappingExposure=inside?1.14:.98
  if(inside){
@@ -296,7 +323,8 @@ function show(){
  camera.fov=portrait?98:Math.min(77,Math.max(key==='cockpit'||key==='driver'?60:58,37*w/h));camera.updateProjectionMatrix();lookAt()
  }else if(key==='boot'){
    controls.target.set(-1.9,1.2,0)
-   controls.minDistance=1.12;controls.maxDistance=12
+   // Stay behind the rear pillars and outside the arc of the lifting glass.
+   controls.minDistance=1.55;controls.maxDistance=12
    const top=document.querySelector('header').getBoundingClientRect().bottom
    const bottom=portrait?$('tools').getBoundingClientRect().top:nav.getBoundingClientRect().top
    camera.fov=Math.min(88,Math.max(38,2*Math.atan(1.58/(4*camera.aspect))*180/Math.PI))
@@ -317,19 +345,14 @@ function show(){
  const top=document.querySelector('header').getBoundingClientRect().bottom,bottom=Math.min(nav.getBoundingClientRect().top,portrait?$('tools').getBoundingClientRect().top:h)
  const maxH=Math.max(.34,(bottom-top)/h-(portrait?0:.055)),maxW=portrait?.929:w<=980?.80:.806
  camera.fov=portrait?38:26
- camera.setViewOffset(w,h,portrait?0:.009*w,(h-bottom-top)*.5,w,h)
  const dir=new V(x,y,z).normalize()
- const dist=distance(dir,maxW,maxH)
- controls.target.copy(origin);controls.minDistance=2.46;controls.maxDistance=Math.max(15,dist*2)
- camera.position.copy(origin).addScaledVector(dir,dist);controls.update()
- camera.updateMatrixWorld(true)
- let left=w,right=0,high=h,low=0
- for(const pt of fitPoints()){
- const p=pt.clone().project(camera),x=(p.x+1)*w*.5,y=(1-p.y)*h*.5
- left=Math.min(x,left);right=Math.max(x,right);high=Math.min(y,high);low=Math.max(y,low)}
- const targetY=portrait?(top+bottom)*.5:(top+bottom)*.5-7
- const desiredX=portrait?w*.5:w*.49
- camera.setViewOffset(w,h,camera.view.offsetX+(right+left)*.5-desiredX,camera.view.offsetY+(low+high)*.5-targetY,w,h)
+ controls.target.copy(origin)
+ // Enclose the rear corners plus the 90 mm near plane at every angle.
+ controls.minDistance=goal?3.35:2.68
+ orbit={points:goal?openProbes:probes,maxW,maxH,targetX:w*(portrait?.5:.49),targetY:(top+bottom)*.5-(portrait?0:7)}
+ fitOrbit(dir,1)
+ controls.update()
+ return
  }
  baseDistance=camera.position.distanceTo(controls.target);baseFov=camera.fov
  baseX=camera.view?.enabled?camera.view.offsetX:0
@@ -339,8 +362,21 @@ function show(){
  if(inside){camera.fov=T.MathUtils.clamp(camera.fov*amount,30,103);camera.updateProjectionMatrix()}
  else{camera.position.sub(controls.target).multiplyScalar(amount).add(controls.target);controls.update()}
  schedule()}
- controls.addEventListener('change',schedule)
- controls.addEventListener('start',()=>{setSpin(false);for(let b of nav.children)b.setAttribute('aria-pressed','false')})
+ controls.addEventListener('change',()=>{
+   if(orbit){
+     const direction=camera.position.clone().sub(origin),radius=direction.length()
+     if(Math.abs(radius-orbit.radius)>1e-6){
+       orbit.scale=radius/baseDistance;orbit.radius=radius
+     }
+     if(direction.normalize().distanceToSquared(orbit.dir)>1e-12)fitOrbit(direction,orbit.scale)
+   }
+   schedule()
+ })
+ function manualOrbit(){
+   setSpin(false)
+   for(const b of nav.children)b.setAttribute('aria-pressed','false')
+ }
+ controls.addEventListener('start',manualOrbit)
  for(const [key,[text]] of Object.entries(presets)){
  const b=document.createElement('button');b.dataset.key=key;b.textContent=text;b.onclick=()=>select(key);nav.append(b)}
  $('spin').onclick=()=>{if(inside||mode==='detail'||mode==='boot')select('front3q');setSpin(!spin)}
@@ -360,7 +396,7 @@ function show(){
  canvas.addEventListener('wheel',e=>{if(inside){e.preventDefault();zoom(e.deltaY>0?1.09:.915)}},{passive:false})
  window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey)return
- if(e.target.matches('input,select'))return
+ if(e.target.isContentEditable||e.target.matches?.('input,select,textarea'))return
  if(/^[0-9]$/.test(e.key))select(Object.keys(presets)[(+e.key+9)%10])
  else if(e.key.toLowerCase()==='t')$('hatch').click()
  else if(e.key.toLowerCase()==='c')$('cargo').click()
@@ -368,19 +404,20 @@ function show(){
  else if(e.key==='+'||e.key==='=')zoom(.85)
  else if(e.key==='-')zoom(1.16)
  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const n=e.key==='ArrowRight'?1:-1
- if(inside){look[0]+=n*.12;lookAt()}else{camera.position.sub(controls.target).applyAxisAngle(camera.up,.12*n).add(controls.target);controls.update()}}
+ if(inside){look[0]+=n*.12;lookAt()}else{manualOrbit();camera.position.sub(controls.target).applyAxisAngle(camera.up,.12*n).add(controls.target);controls.update()}}
  })
  function resize(){
    const previous=mode,wasSpinning=spin,lookBefore=look
    const direction=camera.position.clone().sub(controls.target)
-   const scale=inside?camera.fov/baseFov:direction.length()/baseDistance
+   const scale=inside?camera.fov/baseFov:orbit?.scale??direction.length()/baseDistance
    const preserve=wall&&(wasSpinning||!nav.querySelector('[aria-pressed="true"]')||Math.abs(scale-1)>.001)
    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75))
    renderer.setSize(innerWidth,innerHeight,false);select(previous,false)
    if(!wall)return
    if(inside){look=lookBefore;lookAt();zoom(scale)}
    else if(preserve){
-     camera.position.copy(controls.target).addScaledVector(direction.normalize(),baseDistance*scale)
+     if(orbit)fitOrbit(direction.normalize(),scale)
+     else camera.position.copy(controls.target).addScaledVector(direction.normalize(),baseDistance*scale)
      controls.update()
      for(const b of nav.children)b.setAttribute('aria-pressed','false')
      if(wasSpinning)setSpin(true)

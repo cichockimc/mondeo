@@ -93,6 +93,54 @@ async function check(browser, touch) {
     });
     assert.deepEqual(invalid,[],JSON.stringify(page.viewportSize())+' layout '+invalid.join(', '));
   }
+  async function orbitChecks() {
+    // Exercise all controls in a single task, without waiting for a full
+    // turn of the animation or rendering dozens of intermediate frames.
+    const result=await page.evaluate(()=>{
+      const {camera,controls,car,select,options}=window.mondeo;
+      const click=id=>document.getElementById(id).click();
+      const key=(key,target=document.body)=>target.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
+      const turn=n=>{for(let i=0;i<n;i++)key('ArrowRight');};
+      const closeUp=()=>{for(let i=0;i<18;i++)click('plus');};
+      function limits() {
+        camera.updateMatrixWorld(true);
+        const point=camera.position.clone();
+        let width=0,nearest=Infinity;
+        car.traverseVisible(o=>{
+          if(!o.isMesh||!/^Body/.test(o.name))return;
+          const positions=o.geometry.attributes.position;
+          for(let i=0;i<positions.count;i+=4){
+            point.fromBufferAttribute(positions,i).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+            nearest=Math.min(nearest,-point.z);
+            width=Math.max(width,Math.abs(point.applyMatrix4(camera.projectionMatrix).x));
+          }
+        });
+        return {width,nearest};
+      }
+      select('front');turn(13);
+      const {width}=limits(),side=controls.getDistance(),angle=controls.getAzimuthalAngle();
+      window.dispatchEvent(new Event('resize'));
+      const drift=Math.abs(controls.getAzimuthalAngle()-angle);
+      select('front');click('plus');turn(13);
+      const zoom=controls.getDistance()/side;
+      select('rear');closeUp();turn(2);
+      const clearance=limits().nearest-camera.near;
+      select('boot');closeUp();turn(30);
+      const bootX=camera.position.x;
+      click('home');click('world');
+      const field=document.getElementById('materials');
+      field.focus();key('f',field);
+      const fog=options.fog;
+      click('close');click('home');
+      return {width,drift,zoom,clearance,bootX,fog};
+    });
+    assert.ok(result.width>0 && result.width<1,'Side lost after orbit '+JSON.stringify(result));
+    assert.ok(result.drift<1e-6,'Resize lost the keyboard orbit');
+    assert.ok(Math.abs(result.zoom-.83)<.001,'Orbit lost manual zoom');
+    assert.ok(result.clearance>0,'Near plane intersects rear body');
+    assert.ok(result.bootX< -2.5,'Boot camera passed through the side glass');
+    assert.equal(result.fog,false,'Form keystroke toggled the fog lamps');
+  }
   async function drag() {
     const before=(await info()).position;
     if (touch) {
@@ -169,7 +217,7 @@ async function check(browser, touch) {
     await choose('period','auto');
     assert.ok(['day','dusk','night'].includes((await info()).period));
     await press('#close');await press('#home');
-    await page.waitForFunction(()=>!window.mondeo.info.moving);
+    assert.equal((await info()).moving,false,'Home must park the wipers immediately');
     const s=await info();
     assert.equal(s.period,'studio');assert.equal(s.weather,'clear');
     assert.equal(s.mode,'front3q');assert.ok(!Object.values(s.lamps).some(Boolean));
@@ -265,6 +313,7 @@ async function check(browser, touch) {
     assert.equal(back.pathname,'/');
     if(base.protocol==='https:')assert.equal(back.origin,base.origin);
     await layout();await shot('front3q');
+    if(touch)await orbitChecks();
     await press('#language');
     assert.equal(await page.getAttribute('html','lang'),'en');
     assert.match(await page.textContent('[data-key="driver"]'),/Driver/i);

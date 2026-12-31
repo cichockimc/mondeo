@@ -71,6 +71,8 @@ Zdjęć źródłowych nie ma w kodzie. Do odtworzenia nakładek skrypt rozpoznaj
 - [Travall, kształt przegrody do liftbacka](https://travall.co.uk/products/ford-mondeo-dog-guard-2007-2010)
 - [Konsola i kierownica](https://www.njuskalo.hr/auti/ford-mondeo-karavan-1.6-oglas-36370795), [zestaw wskaźników](https://www.fordclubserbia.org/forum/viewtopic.php?t=28922)
 - [Kontrolki zestawu wskaźników, instrukcja Mondeo 2008, s. 79–80](https://www.manuals.co.uk/ford/mondeo-2008/manual?p=79)
+- [Panel dwustrefowy z 2008 roku, 7S7T-18C612-AF](https://www.ebay.com/itm/175616861419), [nawiewy i kształt deski](https://www.stock-center.gr/sites/default/files/styles/car_gallery/public/car/2022-10/20221025_180230.jpg?itok=pLduN3WM)
+- [Tablice z okresu produkcji, wymiary znaków i układ numeru WE 5092T, rys. 5, 6 i 12](https://eli.gov.pl/api/acts/DU/2007/1322/text/I/D20071322.pdf#page=48)
 - [Polskie tablice, cyfry 5, 0 i 2](https://olavsplates.com/foto_p/pl_zswg502_close.jpg), [detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
 
-Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Prędkościomierz i obrotomierz pozostają w pozycji postojowej. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.
+Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Litery na klapie to model przestrzenny, odtworzony bez fabrycznego rysunku oznaczeń. Panel klimatyzacji i nawiewy są statyczne. Prędkościomierz i obrotomierz pozostają w pozycji postojowej. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.

@@ -15,7 +15,8 @@ const presets={
  front3q:['Przód ¾',1.13,.254,-1],front:['Przód',1,.053,0],side:['Profil',0,.063,-1],
  rear3q:['Tył ¾',-1.04,.248,1],rear:['Tył',-1,.021,0],
  top:['Góra',.061,1,-.004],detail:['Reflektor',1,.26,-.31],driver:['Kierowca',[-.35,1.115,-.374],[.71,.777,-.28]],passenger:['Pasażer',[-.29,1.145,.38],[.69,.769,0]],
- cockpit:['Kokpit',[-.404,1.004,0],[.45,.70,0]],grid:['Kratka',[-.038,1.13,0],[-1.15,.807,0]],boot:['Bagażnik',-1,.15,-.29]
+ cockpit:['Kokpit',[-.404,1.004,0],[.45,.70,0]],grid:['Kratka',[-.038,1.13,0],[-1.15,.807,0]],boot:['Bagażnik',-1,.15,-.29],
+ gauges:['Zegary',[-.35,1.115,-.375],[.479,.813,-.375]]
 }
 const query=new URLSearchParams(location.search)
 const valid=l=>l==='pl'||l==='en'
@@ -24,7 +25,7 @@ function preferred(){
  try{const l=localStorage.getItem('lab.language');if(valid(l))return l}catch{}
  return /^pl(-|$)/i.test(navigator.language)?'pl':'en'
 }
-const english={front3q:'Front ¾',front:'Front',side:'Side',rear3q:'Rear ¾',rear:'Rear',top:'Top',detail:'Headlight',driver:'Driver',passenger:'Passenger',cockpit:'Cockpit',grid:'Partition',boot:'Boot'}
+const english={front3q:'Front ¾',front:'Front',side:'Side',rear3q:'Rear ¾',rear:'Rear',top:'Top',detail:'Headlight',driver:'Driver',passenger:'Passenger',cockpit:'Cockpit',grid:'Partition',boot:'Boot',gauges:'Gauges'}
 let lang=preferred(),settings
 function language(next){
  lang=next;settings?.translate(lang)
@@ -116,7 +117,7 @@ function show(){
    clearTimeout(minuteTimer)
    if(document.hidden)return
    const now=Date.now()
-   if(updateDisplays(warsawTime(now),degrees[live.weather]))schedule()
+   if(updateDisplays(warsawTime(now),degrees[live.weather],lamps))schedule()
    minuteTimer=setTimeout(options.period==='auto'?apply:updateClock,60000-now%60000+20)
  }
  function illuminate(){
@@ -134,8 +135,8 @@ function show(){
    }else if(!blinkTimer){
      blinkTimer=setInterval(()=>{phase=!phase;illuminate()},400)
    }
-   updateClock()
    illuminate()
+   updateClock()
  }
  document.addEventListener('visibilitychange',()=>{
    if(document.hidden){cancelAnimationFrame(frame);frame=0}
@@ -156,8 +157,8 @@ function show(){
        y=(h-rect.top-top)*.5
      }else{
        const factor=rect.left/w
-       camera.zoom=inside?1:factor
-       x=(w-rect.left)*.5+baseX*factor
+       camera.zoom=inside&&mode!=='gauges'?1:factor
+       x=(w-rect.left)*.5+(inside?0:baseX*factor)
        y=inside?0:baseY*factor
      }
    }
@@ -319,8 +320,21 @@ function show(){
  if(inside){
  eye=new V(...x);const v=new V(...y).sub(eye).normalize()
  heading=Math.atan2(v.z,v.x);tilt=Math.asin(v.y);look=[0,0]
- if(portrait&&key==='driver')heading-=.102
- camera.fov=portrait?98:Math.min(77,Math.max(key==='cockpit'||key==='driver'?60:58,37*w/h));camera.updateProjectionMatrix();lookAt()
+ // Frame the cabin above the control strip, leaving the shift pattern clear.
+ const bottom=(portrait?$('tools'):nav).getBoundingClientRect().top
+ const top=$('links').getBoundingClientRect().bottom
+ camera.fov=portrait?98:Math.min(77,Math.max(key==='cockpit'||key==='driver'?60:58,37*w/h))
+ if(key==='gauges'){
+   const right=portrait?w:$('tools').getBoundingClientRect().left
+   const span=Math.max(.368*h/right,.187*h/Math.max(90,bottom-top))
+   camera.fov=2*Math.atan(span/(2*eye.distanceTo(new V(...y))))*180/Math.PI
+   camera.setViewOffset(w,h,(w-right)*.5,(h-bottom-top)*.5,w,h)
+ }else if(key!=='grid'){
+   if(w<h&&key==='driver')heading+=.055
+   if(w<h&&!portrait)camera.fov=80
+   camera.setViewOffset(w,h,0,(h-bottom)*.53,w,h)
+ }
+ camera.updateProjectionMatrix();lookAt()
  }else if(key==='boot'){
    controls.target.set(-1.9,1.2,0)
    // Stay behind the rear pillars and outside the arc of the lifting glass.
@@ -359,7 +373,7 @@ function show(){
  baseY=camera.view?.enabled?camera.view.offsetY:0
  layout()}
  function zoom(amount){
- if(inside){camera.fov=T.MathUtils.clamp(camera.fov*amount,30,103);camera.updateProjectionMatrix()}
+ if(inside){camera.fov=T.MathUtils.clamp(camera.fov*amount,mode==='gauges'?baseFov*.25:30,103);camera.updateProjectionMatrix()}
  else{camera.position.sub(controls.target).multiplyScalar(amount).add(controls.target);controls.update()}
  schedule()}
  controls.addEventListener('change',()=>{

@@ -35,21 +35,59 @@ const clock=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-di
 export const warsawTime=(now=Date.now())=>clock.format(now);
 function tripHeader(c,time,temperature){
   c.fillStyle='#710c0a';c.fillRect(599,226,202,39);
-  label(c,temperature+' °C',648,246,20,'#ff7763','monospace');
-  label(c,time,751,246,20,'#ff7763','monospace');
+  label(c,temperature+' °C',648,246,25,'#ff7763','monospace');
+  label(c,time,751,246,25,'#ff7763','monospace');
 }
 function tunerLCD(c,time){
   rect(c,201,180,438,52,5,'#271714','#535457',6);
   label(c,'FM1  TROJKA',331,206,29,'#ff633c','monospace','bold');
   label(c,time,565,206,29,'#ff633c','monospace','bold');
 }
-export function updateDisplays(time,temperature){
+// BA7 mid-series cluster. Keep the steady warning lamps on the dial texture.
+// Flashing turn indicators stay on the separate meshes in lighting.mjs.
+function warningLamps(c,ice,lights){
+  c.save();
+  c.lineWidth=3.5;c.lineCap='round';c.lineJoin='round';
+  const draw=(path,x,y,color,flip=1)=>{
+    c.save();c.translate(x,y);c.scale(flip,1);c.strokeStyle=color;
+    c.stroke(new Path2D(path));c.restore();
+  };
+  const green='#47ff77',amber='#ffb428';
+  const lamp='M-1 -13 C21 -14 21 14 -1 13 Q-6 1 -1 -13 Z';
+  if(lights.park){
+    draw(lamp+' M-9 -9 L-21 -4 M-9 -2 L-21 3 M-9 5 L-21 10 M-9 12 L-21 17',337,255,green);
+  }
+  const fog=lamp+' M-14 -16 C-22 -6 -5 3 -16 16';
+  if(lights.fog)draw(fog+' M-8 -10 L-23 -5 M-8 -1 L-23 4 M-8 8 L-23 13',303,419,green);
+  if(lights.rearFog)draw(fog+' M-8 -9 H-23 M-8 0 H-23 M-8 9 H-23',372,419,amber,-1);
+  if(ice){
+    c.translate(427,265);
+    for(let i=0;i<6;i++){
+      draw('M0 0 V-19 M-6 -13 L0 -8 L6 -13',0,0,ice==='red'?'#ff3227':amber);
+      c.rotate(PI/3);
+    }
+  }
+  c.restore();
+}
+export const frostIndicator=degrees=>degrees<0?'red':degrees<=4?'amber':'';
+export function updateDisplays(time,temperature,lights={}){
   if(!displays)return false;
   const {cluster,radio,light}=displays;
   const degrees=Math.round(temperature);
   const tick=time!==displays.time;
-  if(!tick&&degrees===displays.degrees)return false;
-  tripHeader(cluster.image.getContext('2d'),time,degrees);
+  const ice=frostIndicator(degrees);
+  const state=[ice,!!lights.park,!!lights.fog,!!lights.rearFog].join('/');
+  const changed=state!==displays.lamps;
+  if(!tick&&degrees===displays.degrees&&!changed)return false;
+  const dial=cluster.image.getContext('2d');
+  if(changed){
+    // Redraw the printed dials only when a lamp changes, restoring the face
+    // underneath each extinguished symbol without transmitting on every blink.
+    gauges(dial);
+    warningLamps(dial,ice,lights);
+    displays.lamps=state;
+  }
+  tripHeader(dial,time,degrees);
   cluster.needsUpdate=true;
   if(tick){
     tunerLCD(radio.image.getContext('2d'),time);
@@ -72,7 +110,10 @@ function gauges(c) {
       line(c,...p(i,long?.858:.91),...p(i,.966),'#e5eef3',long?4:2);
       if(long)label(c,String(i*scale),...p(i,.748),30);
     }
-    label(c,title,x,y+99,17,'#deddda');
+    if(scale<1){
+      label(c,'rpm',x-128,y+136,16);
+      label(c,'×1000',x-128,y+152,15);
+    }else label(c,title,x,y-117,20);
     if(scale<1) {
       for(let i=23;i<30;i++) {
         c.beginPath();c.arc(x,y,r*.933,a(i),a(i+1)-.014);
@@ -95,7 +136,14 @@ function gauges(c) {
     }
     line(c,x,y,x+(s===1?18:-4),y+54,'#ef3028',4);
     label(c,s===1?'0       1/1':'60    120',x,y+16,16);
-    label(c,s===1?'½':'°C',x,y-15,15);
+    if(s===1){
+      label(c,'½',x,y+33,13);
+      c.fillStyle='#ecedee';c.fillRect(x-22,y-25,11,15);c.fillRect(x-24,y-11,15,2);
+      c.fillStyle='#15181a';c.fillRect(x-20,y-23,7,6);
+      c.strokeStyle='#ecedee';c.lineWidth=1.8;c.beginPath();c.moveTo(x-12,y-18);
+      c.bezierCurveTo(x-4,y-18,x-11,y-11,x-6,y-11);c.lineTo(x-6,y-21);c.lineTo(x-9,y-24);c.stroke();
+      c.beginPath();c.moveTo(x-2,y-22);c.lineTo(x+4,y-18);c.lineTo(x-2,y-14);c.fillStyle='#ecedee';c.fill();
+    }else label(c,'°C',x,y-15,15);
   }
   rect(c,591,217,218,237,5,'#100808','#36373a',4);
   rect(c,597,223,206,225,2,'#710c0a');
@@ -104,7 +152,11 @@ function gauges(c) {
   txt('Zasięg',297,22);txt('648 km',342,34);
   line(c,599,378,801,378,'#d23a29',2);
   txt('  1543 km',400,22);txt('  74.2 km',431,22);
-  label(c,'( ! )',699,493,26,'#fa4b28','Arial','bold');
+  // Handbrake applied while parked. The column hides the area under the LCD.
+  c.save();c.translate(1063,265);c.strokeStyle='#ff3928';c.lineWidth=3;
+  c.beginPath();c.arc(0,0,15,0,2*PI);c.stroke();
+  c.stroke(new Path2D('M-16 -15 Q-28 0 -16 15 M16 -15 Q28 0 16 15'));
+  label(c,'!',0,1,25,'#ff3928','Arial','bold');c.restore();
 }
 // Geometry and legends share one pixel layout. Coordinates on the
 // radio's artwork cover the whole central face, including the lower bin.
@@ -419,6 +471,19 @@ export function interior(parent) {
     box(bay,felt,.268*side,.114,-.117,.081,.248,.49,.034).rotation.z=.12*side;
     box(bay,shadow,-.258*side,.11,-.157,.084,.267,.46,.037).rotation.z=-.17*side;
   }
+  // A moulded sill closes the gap between the rear door card, wheelhouse
+  // and quarter glass. Hide the inside of the outer skin and filler flap.
+  const quarter=material(0x323538,.87,0,{side:T.DoubleSide,map:grain});
+  quarter.name='quarter window trim';
+  for(const side of [-1,1]){
+    const sections=[[.682,.925],[.69,1.012],[.708,1.031],[.746,1.037],[.77,1.044],[.798,1.058],[.81,1.058],[.815,.902]];
+    const sill=(u,t)=>{
+      const [x,y]=sections[Math.round(t*(sections.length-1))];
+      return [side*(x-.061*u**3),y+.018*u,1.174+.657*u];
+    };
+    surface(cab,quarter,26,sections.length-1,sill);
+    hose(cab,dark,Array.from({length:10},(_,i)=>sill(i/9,5/7)),.004,18);
+  }
   const footrest=group(cab,-.627,.411,-.415,-.775);
   box(footrest,shadow,0,0,0,.084,.214,.044,.021);
   box(footrest,dark,0,0,.021,.075,.201,.018,.008);
@@ -709,7 +774,7 @@ export function interior(parent) {
     rod(stalk,leather,[s*.061,.026,.017],[s*.102,.043,.028],.014,16,.017);
     for(const j of [.081,.096])rod(stalk,trim,[s*j,j*.421,j*.27],[s*(j+.002),j*.421+.001,j*.27+.0005],.017,16);
   }
-  rod(cab,dark,[center,.70,-.512],[center,.797,-.257],.068,32,.051);
+  rod(cab,dark,[center,.70,-.512],[center,.797,-.257],.052,32,.042);
   const horn=group(wheel,0,-.009,.003);
   // The upper lip wraps at the sides, then steps into the trapezoidal airbag.
   // Use the very same cross sections for the seam and the embossed lettering.

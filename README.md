@@ -23,11 +23,11 @@ Test zapisuje zrzuty do shots. Inny katalog można wskazać poleceniem `node tes
 ## Obsługa
 
 - Przeciągnięcie obraca widok. W środku rozglądasz się z wybranego miejsca. Kółko myszy lub gest dwoma palcami zmienia zbliżenie.
-- 12 kamer obejmuje m.in. reflektor, widoki kierowcy i pasażera, konsolę środkową, kratkę i bagażnik. Klawisze 1–9 i 0 wybierają pierwsze dziesięć ujęć. Plus i minus zmieniają zbliżenie. Escape zamyka panel, a poza panelem wraca do widoku z przodu.
+- 13 kamer obejmuje m.in. reflektor, widoki kierowcy i pasażera, konsolę środkową, [zbliżenie zegarów](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&view=gauges), kratkę i bagażnik. Klawisze 1–9 i 0 wybierają pierwsze dziesięć ujęć. Plus i minus zmieniają zbliżenie. Escape zamyka panel, a poza panelem wraca do widoku z przodu.
 - Klapa (T) otwiera lub zamyka cały tył wraz z szybą. Ładunek (C) przełącza zestaw z teczką i pudłem segregatorów. Zmiana kamery zachowuje stan klapy. Widok bagażnika automatycznie ją otwiera.
 - Panel świateł daje dostęp do trybów reflektorów (L), kierunkowskazów, awaryjnych (H), przeciwmgielnych (F), stopu (B) i cofania. Tryb dzienny jest symulacją oświetlenia w tym egzemplarzu.
 - Scena pozwala wybrać porę dnia (N), pogodę, natężenie deszczu, wycieraczki (W), materiał diagnostyczny i eksport GLB. Automatyczna pora dnia jest przybliżeniem na podstawie położenia słońca w Warszawie. „Kopiuj link” zapisuje wybraną kamerę i ustawienia, bez ręcznej korekty obrotu i zoomu.
-- Zestaw wskaźników i radio 6000 CD pokazują bieżącą godzinę w Warszawie. Temperatura na wyświetlaczu zależy od symulowanej pogody, np. −2°C przy śniegu i 5°C w deszczu.
+- Zestaw wskaźników i radio 6000 CD pokazują bieżącą godzinę w Warszawie. Temperatura na wyświetlaczu zależy od symulowanej pogody, np. −2°C przy śniegu i 5°C w deszczu. Śnieżynka świeci na pomarańczowo przy temperaturze 0–4°C, a na czerwono poniżej zera. Na tarczach widać także aktywne kontrolki oświetlenia.
 - Gotowe sceny to [Dostawa](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=delivery), [Powrót nocą](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=return) i [Pierwszy śnieg](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=winter).
 
 ## Publikacja i testy
@@ -70,6 +70,7 @@ Zdjęć źródłowych nie ma w kodzie. Do odtworzenia nakładek skrypt rozpoznaj
 - [Kołpak 16 cali 7S71-1130-BF](https://shop.ford.de/products/mk4-16-radzierblende-radkappe-silber-einzeln-2007-2014)
 - [Travall, kształt przegrody do liftbacka](https://travall.co.uk/products/ford-mondeo-dog-guard-2007-2010)
 - [Konsola i kierownica](https://www.njuskalo.hr/auti/ford-mondeo-karavan-1.6-oglas-36370795), [zestaw wskaźników](https://www.fordclubserbia.org/forum/viewtopic.php?t=28922)
+- [Kontrolki zestawu wskaźników, instrukcja Mondeo 2008, s. 79–80](https://www.manuals.co.uk/ford/mondeo-2008/manual?p=79)
 - [Polskie tablice, cyfry 5, 0 i 2](https://olavsplates.com/foto_p/pl_zswg502_close.jpg), [detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
 
 Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Prędkościomierz i obrotomierz pozostają w pozycji postojowej. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.

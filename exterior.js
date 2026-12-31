@@ -70,6 +70,10 @@ function band(m,N,fn,U,V,t=.003){
 }
 // Body coordinates are metres, centred between the axles on the road.
 const F=1.836,B=-2.088;
+// Shared crown at the base of the windscreen. Keep the outboard
+// pillars in place and ease into the bonnet and the upper glass.
+const cowlCrown=.059;
+const crownShape=t=>1-.82*t*t-.18*t**8;
 const topEdge=x=>interp(x,[[B,1.091],[-1.78,1.087],[-1.52,1.069],[-1,1.052],[-.2,1.004],[.93,.942],[1.54,.904],[F,.831]]);
 const belt=x=>topEdge(x)-interp(x,[[B,.087],[-1.72,.104],[-.25,.093],[.86,.094],[1.45,.087],[F,.09]]);
 const bot=x=>interp(x,[[B,.314],[-1.86,.269],[-1.42,.232],[-.97,.218],[.88,.216],[1.425,.224],[F,.224]]);
@@ -233,12 +237,14 @@ function sheet() {
   let surface=(u,v)=>{
    let t=2*u-1,y=mix(capHeight(f,t*width(x,topEdge(x))),topEdge(x),pow(t,24)),z=t*width(x,y);
    let p=cap(f,z,y),x1=mix(x0,x,v),w=width(x1,topEdge(x1)),r=1-t*t;
-   let c=f?.019:.017;
-   let h=mix(topEdge(x0)+c*(f?1-t*t*.82-.18*t**8:r),p[1],v)+r*(f?.047:.009)*sin(v*PI);
+   // Add the crown after blending into the wing so the back edge of
+   // the bonnet coincides with canopy(.93,t) even beside the pillars.
+   const crown=f?cowlCrown*crownShape(t)*(1-v):0;
+   let h=mix(topEdge(x0)+(f?0:.017*r),p[1],v)+r*(f?.047:.009)*sin(v*PI);
    let ridge=f?interp(abs(t),[[0,0],[.478,0],[.593,-.001],[.627,.005],[.651,.009],[.67,.005],[.733,.003],[1,0]])*sin(PI*v)*ease((.83-v)/.58):0;
    // Keep the full-height wing at |t|=1 and meet the nose at v=1.
    const shoulder=topEdge(x1)-(f?(topEdge(x)-p[1])*v:0);
-   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,shoulder,pow(t,12))+ridge,f?t*w+(z-t*width(x,topEdge(x)))*v**3:mix(t*w,z,v**3)];
+   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,shoulder,pow(t,12))+crown+ridge,f?t*w+(z-t*width(x,topEdge(x)))*v**3:mix(t*w,z,v**3)];
   };
   if(f){
    // Match the two grids exactly at the leading edge, including the rolled
@@ -287,8 +293,8 @@ function rail(x){
 }
 export function canopy(x,t,o=0){
  let y=archRoof(x),r=1-t*t,w=rail(x),dx=interp(x,[[-2.035,-.139],[-1.26,-.063],[-.98,0],[.01,0],[.3,.071],[.93,.161]]);
- let c=interp(x,[[-2.035,.017],[-1.33,.063],[-.55,.054],[.05,.071],[.73,.046],[.93,.019]]);
- return [x+dx*r,y+c*(1-t*t*.82-.18*t**8)+o,t*w]
+ let c=interp(x,[[-2.035,.017],[-1.33,.063],[-.55,.054],[.05,.071],[.73,.046],[.93,.019]])+(cowlCrown-.019)*ease((x-.05)/.88);
+ return [x+dx*r,y+c*crownShape(t)+o,t*w]
 }
 function windowPt(x,h,s,o=0){
  let a=topEdge(x),b=archRoof(x),u=clamp((h-a)/(b-a||.001)),w=mix(width(x,a),rail(x),u)+.012*sin(u*PI);

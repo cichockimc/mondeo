@@ -820,16 +820,68 @@ function tail(s) {
  skin(reflect,32,5,ref);frame(ref,trim,.0026);
  for(let i=1;i<4;i++)strip(red,u=>ref(u,i/4,.007),.0012,25)
 }
+// Separate cast letters on the curved hatch. Work in a unit square per
+// character, with an open counter on the O, D and zero and a common rake.
 function inscription(str,z,y,w) {
- const cv=document.createElement('canvas');cv.width=512;cv.height=96;
- let c=cv.getContext('2d');c.textAlign='center';c.textBaseline='middle';
- c.font='bold italic 84px Arial';c.letterSpacing='7px';c.lineWidth=7;c.strokeStyle='#272c31';c.strokeText(str,256,50,497);
- let grad=c.createLinearGradient(0,11,0,84);
- ['#fff','#aeb3ba','#fefefe','#515354','#fff'].forEach((q,i)=>grad.addColorStop(i*.25,q));
- c.fillStyle=grad;c.fillText(str,256,47,497);
- let map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=6;
- let material=mat(str,0xffffff,.25,.19,{map,alphaTest:.42});
- skin(material,24,2,(u,v)=>cap(false,z+(u-.5)*w,y+.035*(v-.5),.006))
+ const widths={M:1.42,O:1.15,N:1.16,D:1.13,E:1,'2':.92,'.':.21,'0':.96,' ':.26,T:1,C:1,i:.2};
+ const chars=[...str],spacing=.135,rake=.17;
+ const scale=w/(chars.reduce((a,c)=>a+widths[c],0)+spacing*(chars.length-1)+rake);
+ const shapes=[];
+ let left=-w/2;
+ for(const ch of chars){
+  const width=widths[ch];
+  function trace(points,cut=false){
+   const p=cut?new T.Path():new T.Shape();
+   for(const [i,point] of points.entries()){
+    const args=point.map((n,k)=>k%2?.021*(n-.5):left+scale*(width*n+rake*point[k+1]));
+    if(!i)p.moveTo(...args);
+    else if(args.length===2)p.lineTo(...args);
+    else p.quadraticCurveTo(...args);
+   }
+   p.closePath();
+   if(cut)shapes.at(-1).holes.push(p);else shapes.push(p);
+  }
+  if(ch==='M')trace([[0,0],[0,1],[.25,1],[.5,.38],[.75,1],[1,1],[1,0],[.83,0],[.83,.7],[.59,0],[.41,0],[.17,.7],[.17,0]]);
+  if(ch==='N')trace([[0,0],[0,1],[.24,1],[.8,.29],[.8,1],[1,1],[1,0],[.75,0],[.2,.72],[.2,0]]);
+  if(ch==='E')trace([[0,0],[0,1],[1,1],[1,.81],[.22,.81],[.22,.6],[.9,.6],[.9,.41],[.22,.41],[.22,.19],[1,.19],[1,0]]);
+  if(ch==='O'||ch==='0'||ch==='D'){
+   const r=ch==='D'?0:.34;
+   trace([[r,0],[.66,0],[1,0,1,.32],[1,.68],[1,1,.66,1],[r,1],
+     ...(r?[[0,1,0,.68],[0,.32],[0,0,r,0]]:[])]);
+   trace(r?[[.39,.19],[.61,.19],[.79,.19,.79,.37],[.79,.63],[.79,.81,.61,.81],[.39,.81],
+      [.21,.81,.21,.63],[.21,.37],[.21,.19,.39,.19]]:
+      [[.21,.19],[.61,.19],[.79,.19,.79,.37],[.79,.63],[.79,.81,.61,.81],[.21,.81]],true);
+  }
+  if(ch==='2')trace([[0,0],[0,.21],[.12,.36,.62,.57],[.8,.63,.73,.76],[.7,.86,.05,.77],[.05,.96],
+     [.97,1.14,.99,.74],[1,.5,.75,.42],[.26,.21],[1,.21],[1,0]]);
+  if(ch==='T')trace([[0,1],[1,1],[1,.79],[.62,.79],[.62,0],[.38,0],[.38,.79],[0,.79]]);
+  if(ch==='C')trace([[1,1],[.34,1],[0,1,0,.68],[0,.32],[0,0,.34,0],[1,0],[1,.19],[.42,.19],
+     [.23,.19,.23,.37],[.23,.63],[.23,.81,.42,.81],[1,.81]]);
+  if(ch==='i')trace([[0,0],[1,0],[1,.69],[0,.69]]);
+  if(ch==='i'||ch==='.'){
+   const a=ch==='i'?.81:0;
+   trace([[0,a],[1,a],[1,a+.19],[0,a+.19]]);
+  }
+  left+=scale*(width+spacing);
+ }
+ const geo=new T.ExtrudeGeometry(shapes,{depth:.0026,bevelThickness:.00055,bevelSize:.00045,bevelSegments:2,curveSegments:5});
+ // Transport the normals with the surface. Recomputing flat triangle
+ // normals after bending makes seams across the polished letter faces.
+ const {position:p,normal:n}=geo.attributes;
+ const basis=new T.Matrix4(),normalMatrix=new T.Matrix3(),dir=new T.Vector3();
+ const du=new T.Vector3(),dv=new T.Vector3(),dw=new T.Vector3(),origin=new T.Vector3(),step=.00005;
+ for(let i=0;i<p.count;i++){
+  const u=z+p.getX(i),v=y+p.getY(i),d=.001+p.getZ(i);
+  origin.fromArray(cap(false,u,v,d));
+  du.fromArray(cap(false,u+step,v,d)).sub(origin);
+  dv.fromArray(cap(false,u,v+step,d)).sub(origin);
+  dw.fromArray(cap(false,u,v,d+step)).sub(origin);
+  normalMatrix.getNormalMatrix(basis.makeBasis(du,dv,dw));
+  dir.fromBufferAttribute(n,i).applyNormalMatrix(normalMatrix);
+  n.setXYZ(i,dir.x,dir.y,dir.z);
+  p.setXYZ(i,origin.x,origin.y,origin.z);
+ }
+ add(geo,mat(str,0xe2e5e8,.21,.84));
 }
 function hatch(){
  part="Tailgate";

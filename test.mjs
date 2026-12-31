@@ -306,16 +306,31 @@ async function check(browser, touch) {
     assert.equal((await info()).mode,'front3q');
     const number = await page.textContent('#ca small');
     assert.equal(number,'WE 5092T');
-    const plateEnds = await page.evaluate(number => {
-      const ends=[];
+    const trim = await page.evaluate(number => {
+      const ends=[],letters=[],badges=[];
       const {car}=window.mondeo;
       car.updateMatrixWorld(true);
       car.traverse(o=>{
-        if(o.isMesh && o.name===number)ends.push(Math.sign(o.matrixWorld.elements[12]));
+        if(!o.isMesh)return;
+        if(o.name===number){
+          ends.push(Math.sign(o.matrixWorld.elements[12]));
+          // Unbevelled extents in plate millimetres, including the 40 mm gap.
+          const shapes=o.geometry.parameters.shapes;
+          letters.push(shapes.map(shape=>{
+            const x=shape.getPoints(16).map(pt=>pt.x+260);
+            return [Math.round(Math.min(...x)),Math.round(Math.max(...x))];
+          }));
+        }
+        if(['MONDEO','2.0 TDCi'].includes(o.material.name)){
+          badges.push([o.material.name,o.parent.name,!o.material.map,o.geometry.type]);
+        }
       });
-      return ends.sort();
+      return {ends:ends.sort(),letters,badges:badges.sort()};
     },number);
-    assert.deepEqual(plateEnds,[-1,1],'Registration on front and rear');
+    assert.deepEqual(trim.ends,[-1,1],'Registration on front and rear');
+    for(const letters of trim.letters)assert.deepEqual(letters,
+      [[64,118],[132,186],[226,269],[282,325],[338,381],[394,437],[451,501]]);
+    assert.deepEqual(trim.badges,['2.0 TDCi','MONDEO'].map(name=>[name,'Liftback panel',true,'ExtrudeGeometry']));
     // E86005: turn signals are in the clear, stationary upper chamber.
     const {rear,halos}=await page.evaluate(()=>{
       const out={};

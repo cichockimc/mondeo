@@ -172,12 +172,51 @@ function consoleKeys(button){
       button(x,263+49*i,55,39,x<300?['1','5','*'][i]:['3','7','0'][i],17);
       button(x+56,263+49*i,55,39,x<300?['2','6','9'][i]:['4','8','#'][i],17);
     }
-    button(222+132*i,477,129,47,['AUTO','♨','A/C'][i],19);
-    button(222+132*i,612,129,47,['↻','OFF','❄'][i],17);
+    // Dual-zone 7S7T panel. The two outer rotaries carry AUTO and A/C.
+    button(222+132*i,477,129,47,['MONO','demist','recirc'][i],19);
+    button(222+132*i,612,129,47,['feet','face','screen'][i],17);
   }
-  for(const x of [113,624]){
-    button(x,477,102,46,'▴');button(x,527,102,43,'▾');
+  button(113,477,102,46,'fan+');button(113,527,102,43,'fan-');
+  button(624,477,102,46,'ON',18);button(624,527,102,43,'OFF',18);
+}
+function climateIcon(c,key,x,y,ink){
+  c.save();c.translate(x,y);c.strokeStyle=ink;c.fillStyle=ink;
+  c.lineWidth=2.6;c.lineCap='round';c.lineJoin='round';
+  const path=(...points)=>{
+    c.beginPath();points.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.stroke();
+  };
+  const arrow=(x,y,dx,dy)=>{
+    c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
+    const d=Math.hypot(dx,dy);
+    path([0,0],[d,0]);path([d-4,-3],[d,0],[d-4,3]);c.restore();
+  };
+  switch(key){
+    case 'fan+':case 'fan-':
+      if(key==='fan-')c.scale(.62,.62);
+      for(let j=0;j<4;j++){
+        c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-14,-10,14,-20,0,0);c.fill();
+        c.rotate(PI/2);
+      }
+      break;
+    case 'screen':case 'demist':
+      if(key==='demist'){
+        ink='#975024';label(c,'MAX',-15,0,13,ink,'Arial','bold');c.translate(17,0);
+        c.strokeStyle=ink;c.scale(.77,.77);
+      }
+      c.beginPath();c.moveTo(-12,8);c.lineTo(-18,-9);c.quadraticCurveTo(0,-17,18,-9);
+      c.lineTo(12,8);c.quadraticCurveTo(0,4,-12,8);c.stroke();
+      for(const k of [-7,0,7])arrow(k,12,0,-16);break;
+    case 'recirc':
+      path([-21,7],[-21,0],[-13,-3],[-7,-10],[9,-10],[14,-4],[21,-2],[21,7],[-21,7]);
+      c.beginPath();c.moveTo(8,3);c.bezierCurveTo(15,-6,-12,-6,-11,2);c.stroke();
+      path([-15,-1],[-11,3],[-7,-1]);break;
+    case 'face':case 'feet':
+      c.beginPath();c.arc(9,-10,3.6,0,PI*2);c.fill();
+      path([10,-3],[6,5],[-4,5],[-10,13]);path([16,-2],[11,11],[1,11]);
+      if(key==='face')arrow(-16,-5,18,2);else arrow(-16,-10,9,12);break;
+    default:c.restore();return false;
   }
+  c.restore();return true;
 }
 function radio(c) {
   const paint=c.createLinearGradient(0,0,840,0);
@@ -206,21 +245,10 @@ function radio(c) {
       c.fillStyle=ink;c.beginPath();
       c.moveTo(cx,cy-6);c.lineTo(cx-7,cy+2);c.lineTo(cx+7,cy+2);c.fill();
       line(c,cx-7,cy+5,cx+7,cy+5,ink,2);
-    }else if(txt==='♨'){
-      for(const k of [-6,0,6]){
-        c.beginPath();c.moveTo(cx+k,cy+6);c.bezierCurveTo(cx+k-6,cy+1,cx+k+6,cy-4,cx+k,cy-9);
-        c.strokeStyle=ink;c.lineWidth=2;c.stroke();
-      }
-      line(c,cx-12,cy+9,cx+12,cy+9,ink,2);
     }else if(txt==='☎'){
       c.beginPath();c.arc(cx-7,cy-6,14,.36,1.21);c.strokeStyle=x<300?'#194f23':'#9e1b1b';c.lineWidth=4;c.stroke();
       for(const s of [-1,1])rect(c,cx-3+5*s,cy-2-5*s,6,6,2,c.strokeStyle);
-    }else if(txt==='❄'){
-      for(let j=0;j<3;j++){
-        const a=PI*j/3;
-        line(c,cx-9*Math.cos(a),cy-9*Math.sin(a),cx+9*Math.cos(a),cy+9*Math.sin(a),ink,2);
-      }
-    }else label(c,txt,cx,cy,sz,txt==='△'?'#bc1f17':ink,'Arial','bold');
+    }else if(!climateIcon(c,txt,cx,cy,ink))label(c,txt,cx,cy,sz,txt==='△'?'#bc1f17':ink,'Arial','bold');
   });
   line(c,0,714,840,714,'#27292e',8);
   rect(c,78,717,684,195,21,'#111317','#555658',8);
@@ -479,7 +507,7 @@ export function interior(parent) {
     const sections=[[.682,.925],[.69,1.012],[.708,1.031],[.746,1.037],[.77,1.044],[.798,1.058],[.81,1.058],[.815,.902]];
     const sill=(u,t)=>{
       const [x,y]=sections[Math.round(t*(sections.length-1))];
-      return [side*(x-.061*u**3-.045),y+.018*u,1.174+.657*u];
+      return [side*(x-.061*u**3-.0525*t),y+.018*u,1.174+.657*u];
     };
     surface(cab,quarter,26,sections.length-1,sill);
     hose(cab,dark,Array.from({length:10},(_,i)=>sill(i/9,5/7)),.004,18);
@@ -610,17 +638,29 @@ export function interior(parent) {
   // Four circular directional vents with rotatable centre paddles.
   function vent(x,y,z,angle){
     const p=group(cab,x,y,z,-.225,-Math.sign(x)*.08);
-    disc(p,dashTop,0,0,-.026,.053,.088);
-    ring(p,black,0,0,.019,.045,.006);
-    ring(p,chrome,0,0,.023,.0435,.002);
-    disc(p,shadow,0,0,.016,.041);
+    // Flared socket with a recessed barrel and two broad curved shutters.
+    rod(p,dashTop,[0,0,-.063],[0,0,.009],.063,48,.054);
+    rod(p,trim,[0,0,.009],[0,0,.019],.054,48,.047);
+    ring(p,black,0,0,.018,.045,.0048,56);
+    ring(p,chrome,0,0,.021,.0435,.0018,56);
+    ring(p,dark,0,0,.016,.0405,.0019,48);
+    disc(p,shadow,0,0,.011,.041);
     p.rotation.z=angle;
-    for(const j of [-2,-1,0,1,2]){
-      const w=2*Math.sqrt(.039**2-(j*.013)**2);
-      box(p,dark,0,j*.013,.02,w,.006,.01,.002).rotation.x=.22;
+    for(const s of [-1,1]){
+      surface(p,dark,24,12,(u,t)=>{
+        const h=.006+.032*(s>0?t:1-t);
+        const a=(u*2-1)*Math.sqrt(.039**2-h*h);
+        return [a,s*h,.0208-2.8*h*h-1.5*a*a];
+      });
+      const arc=Array.from({length:13},(_,i)=>{
+        const a=(i/6-1)*.038;
+        return [a,s*.006,.0207-1.5*a*a];
+      });
+      hose(p,trim,arc,.001,18);
     }
-    box(p,black,0,.003,.023,.071,.011,.009,.004);
-    box(p,satin,0,.005,.029,.044,.004,.004,.0015);
+    box(p,black,0,0,.021,.077,.009,.009,.0035);
+    box(p,satin,0,0,.026,.049,.0054,.004,.0017);
+    box(p,chrome,0,.0018,.028,.045,.0008,.0008,.0003);
   }
   const waterfall=group(cab,0,.65,-.424,-.335);
   arch(waterfall,dashTop,[
@@ -676,19 +716,27 @@ export function interior(parent) {
     const arrow=new T.CircleGeometry(.003,3,s<0?PI:0);
     add(panelRoot,arrow,black,s*.021,.029,.01525);
   }
-  const knobFace=mapped((c,w,h)=>{
+  const knobFace=legend=>mapped((c,w,h)=>{
     const g=c.createLinearGradient(0,0,w,h);
     for(const [k,col] of [[0,'#76787a'],[.16,'#c3c6c9'],[.44,'#a6a8ab'],[.83,'#828386'],[1,'#bcbfc3']])g.addColorStop(k,col);
     c.fillStyle=g;c.fillRect(0,0,w,h);
     c.beginPath();c.arc(w/2,h/2,115,0,2*PI);c.lineWidth=4;c.strokeStyle='#737579';c.stroke();
+    if(legend){
+      for(const s of [-1,1]){
+        c.beginPath();c.arc(128,128,91,1.5*PI+s*.65-.39,1.5*PI+s*.65+.39);
+        c.lineWidth=14;c.strokeStyle=s>0?'#aa382a':'#24528a';c.stroke();
+      }
+      label(c,legend,128,143,legend==='AUTO'?54:63,'#202126','Arial','bold');
+    }
   },256,256,0x919295,0,.47);
-  knobFace.metalness=.28;knobFace.color.setHex(0xbdbdbd);
   for(const [x,y,r] of [[0,.053,.0188],[-.075,-.043,.0124],[.075,-.043,.0124]]){
+    const cap=knobFace(x<0?'AUTO':x>0?'A/C':'');
+    cap.metalness=.28;cap.color.setHex(0xbdbdbd);
     disc(panelRoot,black,x,y,.01,r+.003,.006);
     ring(panelRoot,satin,x,y,.013,r+.002,.0014);
     disc(panelRoot,trim,x,y,.016,r,.012);
     disc(panelRoot,chrome,x,y,.022,r-.0008,.01);
-    add(panelRoot,new T.CircleGeometry(r-.002,40),knobFace,x,y,.0274);
+    add(panelRoot,new T.CircleGeometry(r-.002,40),cap,x,y,.0274);
     ring(panelRoot,trim,x,y,.0268,r-.0018,.00067,40);
     if(x)box(panelRoot,dark,x,y+r*.56,.0278,.0011,.003,.001);
     for(let j=0;j<32;j++){

@@ -331,6 +331,13 @@ export function weather({scene,car,camera,renderer,schedule}){
   arms.mesh.visible=state;
   for(const o of originals)o.visible=!state;
  }
+ // A scene reset parks the blades immediately. A normal switch to Off
+ // still lets the current stroke finish before returning to the rest mesh.
+ function reset(){
+  cancelWake();mode=0;cycles=0;parked=6;period=1.4;
+  animating=false;active=false;group.visible=false;swap(false);
+  floor.mesh.visible=false;floor.update(t);
+ }
  function park(){paused=true;group.visible=false;swap(false)}
  function resume(){paused=false;group.visible=active;swap(animating)}
  // Called before the main render. A true result requests another frame.
@@ -415,5 +422,5 @@ export function weather({scene,car,camera,renderer,schedule}){
   });
   floor.dispose();group.removeFromParent()
  }
- return {update,park,resume,dispose,get moving(){return animating}};
+ return {update,reset,park,resume,dispose,get moving(){return animating}};
 }

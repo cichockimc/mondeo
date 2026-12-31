@@ -136,6 +136,7 @@ export function makeSettings(root,options,onChange,onPanel){
  window.addEventListener('keydown',e=>{
    if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
    if(e.key==='Escape'&&open){e.preventDefault();e.stopImmediatePropagation();show('');return}
+   if(e.defaultPrevented||e.target.isContentEditable||e.target.matches?.('input,select,textarea'))return
    switch(e.key.toLowerCase()){
     case 'l':set('beam',choices.beam[(choices.beam.indexOf(options.beam)+1)%choices.beam.length]);break
     case 'h':set('signal',options.signal==='hazard'?'none':'hazard');break

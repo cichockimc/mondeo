@@ -32,6 +32,16 @@ async function check(browser, touch) {
   page.setDefaultTimeout(60000);
   // Capture just what the page writes. Never read or modify the system clipboard.
   await page.addInitScript(() => {
+    // Read the text actually painted onto both textures, including
+    // weather changes when the hour and minute stay the same.
+    window.instrumentText={};
+    const fillText=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest){
+      if(x===751&&y===246)window.instrumentText.cluster=value;
+      if(x===565&&y===206)window.instrumentText.radio=value;
+      if(x===648&&y===246)window.instrumentText.temp=value;
+      return fillText.call(this,value,x,y,...rest);
+    };
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
       async writeText(text){window.copiedScene=text;}
     }});
@@ -144,6 +154,9 @@ async function check(browser, touch) {
       await choose('weather',weather);
       const s=await info();assert.equal(s.weather,weather);
       if(weather!=='cloud')assert.ok(s.lamps.low,weather);
+      const display=await page.evaluate(()=>window.instrumentText);
+      assert.equal(display.temp,({cloud:7,fog:3,snow:-2,rain:5})[weather]+' °C');
+      assert.equal(display.cluster,display.radio);
     }
     await page.waitForFunction(()=>window.mondeo.info.moving);
     await choose('period','dusk');
@@ -211,7 +224,7 @@ async function check(browser, touch) {
     const rear=await page.evaluate(()=>{
       const out={};
       window.mondeo.car.traverse(o=>{
-        if(!o.isMesh||!['tylL','tylP','stop','trzeci'].includes(o.material.name))return;
+        if(!o.isMesh||!['tylL','tylP','stop','trzeci','mgla','cofania'].includes(o.material.name))return;
         o.geometry.computeBoundingBox();
         const {min,max}=o.geometry.boundingBox;
         (out[o.material.name]??=[]).push({bottom:min.y,top:max.y,onLid:o.parent.name==='Liftback panel'});
@@ -223,7 +236,14 @@ async function check(browser, touch) {
       assert.equal(rear[side][0].onLid,false);
       assert.ok(rear.stop.every(s=>!s.onLid && s.top<rear[side][0].bottom));
     }
-    assert.equal(rear.trzeci[0].onLid,true);
+    for(const light of ['trzeci','mgla','cofania']){
+      assert.equal(rear[light].length,1,light+' must not straddle the liftback seam');
+      assert.ok(rear[light][0].onLid,light+' must move with the hatch');
+    }
+    const {cluster,radio,temp}=await page.evaluate(()=>window.instrumentText);
+    assert.match(cluster,/^([01]\d|2[0-3]):[0-5]\d$/);
+    assert.equal(radio,cluster);
+    assert.equal(temp,'9 °C');
     const keys=await page.locator('nav [data-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.key));
     for(const key of views)assert.ok(keys.includes(key),'Missing camera '+key);
     const back=new URL(await page.getAttribute('#gallery','href'),page.url());

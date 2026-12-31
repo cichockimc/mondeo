@@ -28,13 +28,44 @@ function line(ctx,x,y,X,Y,col,w) {
   ctx.beginPath(); ctx.moveTo(x,y);ctx.lineTo(X,Y);
   ctx.strokeStyle=col;ctx.lineWidth=w;ctx.stroke();
 }
+// The model has one active set of instruments. Keep the painted faces and
+// mesh materials intact when time or the outside temperature changes.
+let displays;
+const clock=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export const warsawTime=(now=Date.now())=>clock.format(now);
+function tripHeader(c,time,temperature){
+  c.fillStyle='#710c0a';c.fillRect(599,226,202,39);
+  label(c,temperature+' °C',648,246,20,'#ff7763','monospace');
+  label(c,time,751,246,20,'#ff7763','monospace');
+}
+function tunerLCD(c,time){
+  rect(c,201,180,438,52,5,'#271714','#535457',6);
+  label(c,'FM1  TROJKA',331,206,29,'#ff633c','monospace','bold');
+  label(c,time,565,206,29,'#ff633c','monospace','bold');
+}
+export function updateDisplays(time,temperature){
+  if(!displays)return false;
+  const {cluster,radio,light}=displays;
+  const degrees=Math.round(temperature);
+  const tick=time!==displays.time;
+  if(!tick&&degrees===displays.degrees)return false;
+  tripHeader(cluster.image.getContext('2d'),time,degrees);
+  cluster.needsUpdate=true;
+  if(tick){
+    tunerLCD(radio.image.getContext('2d'),time);
+    light.image.getContext('2d').drawImage(radio.image,204,182,432,48,204,182,432,48);
+    radio.needsUpdate=light.needsUpdate=true;
+  }
+  displays.time=time;displays.degrees=degrees;
+  return true;
+}
 function gauges(c) {
   c.fillStyle='#101214'; c.fillRect(0,0,1400,620);
   function dial(x,y,r,count,major,scale,needle,title) {
     const a=i=>PI*(.81+1.38*i/count);
     const p=(i,k)=>[x+r*k*Math.cos(a(i)),y+r*k*Math.sin(a(i))];
     const g=c.createRadialGradient(x,y,20,x,y,r);
-    g.addColorStop(0,'#27292b');g.addColorStop(1,'#111317');
+    g.addColorStop(0,'#222426');g.addColorStop(.74,'#101114');g.addColorStop(.94,'#1a1b1d');g.addColorStop(1,'#090a0d');
     c.beginPath(); c.arc(x,y,r,0,2*PI); c.fillStyle=g;c.fill();
     for(let i=0;i<=count;i++) {
       const long=i%major===0;
@@ -49,7 +80,8 @@ function gauges(c) {
       }
     }
     c.shadowColor='#060608';c.shadowBlur=7;
-    line(c,...p(needle,-.16),...p(needle,.94),'#ef3122',7);
+    line(c,...p(needle,-.16),...p(needle,.81),'#b50e00',10);
+    line(c,...p(needle,-.16),...p(needle,.94),'#ff3f28',5);
     c.shadowBlur=0;
   }
   dial(337,337,244,30,5,.2,4.1,'rpm ×1000');
@@ -68,7 +100,7 @@ function gauges(c) {
   rect(c,591,217,218,237,5,'#100808','#36373a',4);
   rect(c,597,223,206,225,2,'#710c0a');
   const amber='#ff7763'; const txt=(s,y,size)=>label(c,s,700,y,size,amber,'monospace');
-  txt('  9 °C     08:45 ',246,20);line(c,599,267,801,267,'#d23a29',2);
+  tripHeader(c,'--:--','--');line(c,599,267,801,267,'#d23a29',2);
   txt('Zasięg',297,22);txt('648 km',342,34);
   line(c,599,378,801,378,'#d23a29',2);
   txt('  1543 km',400,22);txt('  74.2 km',431,22);
@@ -80,19 +112,20 @@ function consoleKeys(button){
   for(let i=0;i<3;i++)button(95+i*223,23,204,51,['▴     ▾','△','▴     ▾'][i],i===1?36:18);
   button(356,117,128,21,'⏏',15);
   for(let i=0;i<5;i++){
-    button(98,166+43*i,78,41,['CD','AUX','FM','AM','TA'][i]);
-    button(664,166+43*i,78,41,['MENU','SCAN','◀◀','▶▶','☎'][i],14);
+    button(98,148+51*i,80,47,['CD','AUX','AM/FM','TA','☎'][i],16);
+    button(662,148+51*i,80,47,['CLOCK','FAD/BAL','BAS/TRE','MENU','☎'][i],14);
   }
   for(let i=0;i<3;i++){
-    button(208,263+42*i,106,35,String(i+1),18);
-    button(526,263+42*i,106,35,String(i+4),18);
+    for(const x of [205,522]){
+      button(x,263+49*i,55,39,x<300?['1','5','*'][i]:['3','7','0'][i],17);
+      button(x+56,263+49*i,55,39,x<300?['2','6','9'][i]:['4','8','#'][i],17);
+    }
     button(222+132*i,477,129,47,['AUTO','♨','A/C'][i],19);
     button(222+132*i,612,129,47,['↻','OFF','❄'][i],17);
   }
   for(const x of [113,624]){
     button(x,477,102,46,'▴');button(x,527,102,43,'▾');
   }
-  button(382,383,76,26,'MODE',13);
 }
 function radio(c) {
   const paint=c.createLinearGradient(0,0,840,0);
@@ -103,9 +136,10 @@ function radio(c) {
   rect(c,64,100,712,347,65,'#191b1f','#d6d7d8',4);
   rect(c,73,108,694,323,57,'#96999d','#3c3f41',3);
   rect(c,195,148,450,15,6,'#090b0d','#5a5d62',2);
-  rect(c,201,180,438,52,5,'#271714','#535457',6);
-  label(c,' FM1  TROJKA    08:45',420,206,29,'#ff633c','monospace','bold');
-  label(c,'6000 CD',257,246,16,'#25282b','Arial','bold');
+  tunerLCD(c,'--:--');
+  label(c,'6000 CD',259,248,17,'#232426','Arial','bold');
+  label(c,'VOL ON/OFF',420,248,15,'#232426','Arial','bold');
+  for(const x of [187,653])line(c,x-6,153,x+6,153,'#242426',4);
   rect(c,102,465,636,214,34,'#83878a','#292b30',6);
   rect(c,221,525,393,82,4,'#241518','#58595a',3);
   label(c,'20.5°      20.5°',420,566,36,'#ff684c','monospace','bold');
@@ -116,15 +150,10 @@ function radio(c) {
     g.addColorStop(0,'#d4d7d7');g.addColorStop(.19,'#bec0c2');g.addColorStop(1,'#85878b');
     rect(c,x,y,w,h,6,g,'#37383a',3);
     const cx=x+w/2,cy=y+h/2,ink='#191b1e';
-    if(txt==='◀◀'||txt==='▶▶'||txt==='⏏'){
-      const eject=txt==='⏏',dir=txt==='◀◀'?-1:1;
-      c.save();c.translate(cx,cy);c.rotate(eject?-PI/2:0);
-      for(const shift of eject?[0]:[-6,6]){
-        c.fillStyle=ink;c.beginPath();
-        c.moveTo(shift+dir*6,0);c.lineTo(shift-dir*4,-7);c.lineTo(shift-dir*4,7);c.fill();
-      }
-      if(eject)line(c,-7,-7,-7,7,ink,2);
-      c.restore();
+    if(txt==='⏏'){
+      c.fillStyle=ink;c.beginPath();
+      c.moveTo(cx,cy-6);c.lineTo(cx-7,cy+2);c.lineTo(cx+7,cy+2);c.fill();
+      line(c,cx-7,cy+5,cx+7,cy+5,ink,2);
     }else if(txt==='♨'){
       for(const k of [-6,0,6]){
         c.beginPath();c.moveTo(cx+k,cy+6);c.bezierCurveTo(cx+k-6,cy+1,cx+k+6,cy-4,cx+k,cy-9);
@@ -132,8 +161,8 @@ function radio(c) {
       }
       line(c,cx-12,cy+9,cx+12,cy+9,ink,2);
     }else if(txt==='☎'){
-      c.beginPath();c.arc(cx-7,cy-6,14,.36,1.21);c.strokeStyle=ink;c.lineWidth=4;c.stroke();
-      for(const s of [-1,1])rect(c,cx-3+5*s,cy-2-5*s,6,6,2,ink);
+      c.beginPath();c.arc(cx-7,cy-6,14,.36,1.21);c.strokeStyle=x<300?'#194f23':'#9e1b1b';c.lineWidth=4;c.stroke();
+      for(const s of [-1,1])rect(c,cx-3+5*s,cy-2-5*s,6,6,2,c.strokeStyle);
     }else if(txt==='❄'){
       for(let j=0;j<3;j++){
         const a=PI*j/3;
@@ -162,14 +191,28 @@ function oval(c) {
   const p=new Path2D('M67 89C25 77 93 40 119 44C181 48 232 64 274 37C223 81 127 33 99 57C65 79 62 88 93 75 M159 48C119 84 131 145 65 150C33 152 44 115 72 119 M104 100Q118 88 153 93 M184 88C150 82 125 160 165 143C187 136 202 95 184 88C171 94 183 120 210 94L219 88L195 142C221 89 246 73 237 101Q233 118 255 101 M286 93C275 63 219 135 247 143C270 151 296 83 320 52L273 129Q265 161 314 114');
   c.strokeStyle='#f3f5fa';c.lineWidth=9;c.lineCap='round';c.lineJoin='round';c.stroke(p);c.restore();
 }
+// A full fabric panel, with darker channels where the insert meets the bolster.
+// Both thread directions are baked into one mipmapped swatch to avoid moiré.
 function weave(c,w,h){
-  c.fillStyle='#525963';c.fillRect(0,0,w,h);
-  for(let j=0;j<32;j++)for(let i=0;i<32;i++){
-    const x=8*i+(j%2)*4,y=j*8;
-    c.fillStyle='#a2a5a8';c.fillRect(x,y,5,3);
-    c.fillStyle='#858992';c.fillRect(x+2,y+4,5,2);
-    c.fillStyle='#383d43';c.fillRect(x,y+4,2,3);
+  c.fillStyle='#393a3e';c.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=6){
+    for(let x=y%12?0:-3;x<w;x+=6){
+      c.fillStyle='#555658';c.fillRect(x,y,4,2);
+      c.fillStyle='#252629';c.fillRect(x,y+2,2,3);
+      c.fillStyle='#48494b';c.fillRect(x+3,y+3,3,2);
+    }
   }
+  for(const [x,y] of [[w,0],[0,h]]){
+    const edge=c.createLinearGradient(0,0,x,y);
+    for(const k of [0,1]){
+      edge.addColorStop(k,'rgba(0,0,0,.62)');
+      edge.addColorStop(k ? .984 : .016,'rgba(0,0,0,.26)');
+      edge.addColorStop(k ? .913 : .087,'rgba(0,0,0,0)');
+    }
+    c.fillStyle=edge;c.fillRect(0,0,w,h);
+  }
+  c.setLineDash([6,4]);
+  for(const x of [8,w-8])line(c,x,0,x,h,'#727374',1.6);
 }
 
 // Static meshes are merged by finish before adding the cabin to the viewer.
@@ -265,7 +308,7 @@ function panel(p,m,pts,z,d,r=.003) {
 }
 // Rounded upholstery sections defined by height, half width, depth and centreline.
 function cushion(p,m,rows) {
-  const a=[],uv=[],idx=[],n=20;
+  const a=[],uv=[],idx=[],n=32;
   const rounded=x=>Math.sign(x)*Math.pow(Math.abs(x),.62);
   for(let i=0;i<rows.length;i++){
     const [y,r,d,z]=rows[i];
@@ -314,20 +357,22 @@ export function interior(parent) {
     black=material(0x090b0e,.84),carpet=material(0x23262b,.97),leather=material(0x202227,.52),
     alu=material(0xb5b8ba,.4,.33),chrome=material(0xd6dcdf,.25,.65),
     red=material(0x8e1212),key=material(0x808486,.41,.18),
-    cloth=material(0x383d46,.91),inset=mapped(weave,256,256,0x666c74,0,.9),
+    cloth=material(0x262629,.9,.26),inset=mapped(weave,768,1024,0x393a3e,0,.91),
     speedo=mapped(gauges,1400,620,0x18191c,.58),cd=mapped(radio,840,980,0xaeb0b2,.19),
     badge=mapped(oval,500,200,0x13234a,.1,.27);
   cloth.name='seat bolsters';inset.name='Trend cloth';cd.name='6000CD and EATC';
   speedo.name='diesel cluster';badge.name='steering oval';
   if(cd.map){cd.emissiveMap=texture(840,980,(c,w,h)=>panelLights(c,w,h,cd.map));cd.emissiveIntensity=.84;}
-  if(inset.map){inset.map.wrapS=inset.map.wrapT=T.RepeatWrapping;inset.map.repeat.set(2.9,3.6);}
+  displays=cd.map?{cluster:speedo.map,radio:cd.map,light:cd.emissiveMap}:null;
+  updateDisplays(warsawTime(),9); // Standalone GLB export also needs complete displays.
+  inset.metalness=.26;
   // Fine-grain dash and leather. A repeatable texture avoids noise differences between exports.
   const grain=texture(256,256,(ctx,w,h)=>{
     const pix=ctx.createImageData(w,h);
     let n=1347;
     for(let i=0;i<pix.data.length;i+=4){
       n=(1664525*n+1013904223)>>>0;
-      pix.data[i]=pix.data[i+1]=pix.data[i+2]=187+(n>>>26);
+      pix.data[i]=pix.data[i+1]=pix.data[i+2]=202+(n>>>27);
       pix.data[i+3]=255;
     }
     ctx.putImageData(pix,0,0);
@@ -384,7 +429,7 @@ export function interior(parent) {
   const fascia=(x,y,offset=0)=>[x,y,frontDepth(x,y)+offset];
   const left=-.78,right=.78;
   const dashTop=material(0x282b30,.84,.30,{map:grain});
-  const satin=material(0x818589,.48,.36);
+  const satin=material(0x777b7e,.47,.41);
   const lower=material(0x15171b,.91,.45,{map:grain});
   surface(cab,lower,60,14,(u,t)=>fascia(left+(right-left)*u,.498+t*.25));
   surface(cab,dashTop,60,14,(u,t)=>fascia(left+(right-left)*u,.721+t*.112,.003+.003*t));
@@ -491,8 +536,9 @@ export function interior(parent) {
   face(hood,speedo,0,dialY,.015,.34,.15057);
   for(const s of [-1,1]){
     const x=s*.08816,y=dialY-.00656;
-    ring(hood,black,x,y,.017,.063,.0046,48);
-    ring(hood,chrome,x,y,.022,.063,.0016,48);
+    ring(hood,black,x,y,.017,.063,.0046,64);
+    ring(hood,satin,x,y,.02,.062,.002,64);
+    ring(hood,chrome,x,y,.022,.063,.00135,64);
     disc(hood,trim,x,y,.018,.008); disc(hood,chrome,x,y,.021,.0056);
   }
   box(hood,black,0,-.075,.033,.352,.036,.052,.016);
@@ -557,14 +603,29 @@ export function interior(parent) {
   buttonCap(91,719,658,178,.003);
   box(panelRoot,black,0,-.132,.012,.065,.011,.011,.005);
   box(panelRoot,chrome,0,-.13,.016,.058,.005,.008,.002);
-  for(const [x,y,r] of [[0,.058,.0198],[-.092,-.047,.014],[.092,-.047,.014]]){
+  // The radio presets are paired, with two small seek/settings buttons
+  // tucked below the volume knob. The climate dials sit on a lower row.
+  for(const s of [-1,1]){
+    disc(panelRoot,black,s*.021,.029,.01,.0069,.004);
+    disc(panelRoot,key,s*.021,.029,.013,.0059,.004);
+    const arrow=new T.CircleGeometry(.003,3,s<0?PI:0);
+    add(panelRoot,arrow,black,s*.021,.029,.01525);
+  }
+  const knobFace=mapped((c,w,h)=>{
+    const g=c.createLinearGradient(0,0,w,h);
+    for(const [k,col] of [[0,'#76787a'],[.16,'#c3c6c9'],[.44,'#a6a8ab'],[.83,'#828386'],[1,'#bcbfc3']])g.addColorStop(k,col);
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    c.beginPath();c.arc(w/2,h/2,115,0,2*PI);c.lineWidth=4;c.strokeStyle='#737579';c.stroke();
+  },256,256,0x919295,0,.47);
+  knobFace.metalness=.28;knobFace.color.setHex(0xbdbdbd);
+  for(const [x,y,r] of [[0,.053,.0188],[-.075,-.043,.0124],[.075,-.043,.0124]]){
     disc(panelRoot,black,x,y,.01,r+.003,.006);
     ring(panelRoot,satin,x,y,.013,r+.002,.0014);
     disc(panelRoot,trim,x,y,.016,r,.012);
     disc(panelRoot,chrome,x,y,.022,r-.0008,.01);
-    disc(panelRoot,key,x,y,.027,r-.002,.002);
-    ring(panelRoot,satin,x,y,.028,r-.003,.00065,26);
-    box(panelRoot,dark,x,y+r*.68,.0283,.0013,.004,.001);
+    add(panelRoot,new T.CircleGeometry(r-.002,40),knobFace,x,y,.0274);
+    ring(panelRoot,trim,x,y,.0268,r-.0018,.00067,40);
+    if(x)box(panelRoot,dark,x,y+r*.56,.0278,.0011,.003,.001);
     for(let j=0;j<32;j++){
       const a=2*PI*j/32;
       rod(panelRoot,key,[x+r*Math.cos(a),y+r*Math.sin(a),.016],[x+r*Math.cos(a),y+r*Math.sin(a),.023],.00053,4);
@@ -581,26 +642,30 @@ export function interior(parent) {
   // The wheel and its spokes share the same inclined axis as the column.
   const wheel=group(cab,center,.80,-.26,-.438);
   const rim=leather.clone();rim.name='stitched wheel';
+  rim.roughness=.45;rim.metalness=.12;rim.color.setHex(0x1c1b1d);
   // Sculpt the thumb swells as part of the rim, including a recessed
   // section immediately above each spoke and a seam around the leather.
   function steeringRim(a,b){
     const c=Math.cos(a),s=Math.sin(a),grip=Math.exp(-((s-.37)**2)/.0072);
     const rest=Math.exp(-((s-.188)**2)/.003);
-    const r=.17-.004*grip+(.018+.0045*grip-.002*rest)*Math.cos(b);
+    const r=.171-.004*grip+(.0165+.0045*grip-.002*rest)*Math.cos(b);
     return [c*r,s*r,(.019+.003*grip)*Math.sin(b)-.003*rest];
   }
   surface(wheel,rim,112,16,(u,t)=>steeringRim(u*2*PI,t*2*PI));
   for(const a of [.766,PI-.766,PI+.922,2*PI-.922]){
     hose(wheel,dark,Array.from({length:21},(_,i)=>steeringRim(a,PI*i/10)),.00095,20);
   }
-  for(let i=0;i<88;i++){
-    const a=2*PI*i/88;
-    if(Math.abs(Math.sin(a))<.2 || (Math.sin(a)<0&&Math.abs(Math.cos(a))>.43))continue;
-    rod(wheel,trim,[.153*Math.cos(a),.153*Math.sin(a),.008],[.153*Math.cos(a+.033),.153*Math.sin(a+.033),.008],.00072,4);
+  // Each stitch follows the inside radius, including the finger recess.
+  for(let i=0;i<144;i++){
+    const a=2*PI*i/144;
+    if(Math.abs(Math.sin(a))<.25 || (Math.sin(a)<0&&Math.abs(Math.cos(a))>.54))continue;
+    rod(wheel,trim,steeringRim(a,2.93),steeringRim(a+.026,2.7),.00065,4);
   }
-  const spokeMetal=material(0x888b8f,.38,.42);
+  const spokeMetal=material(0x7a7d7f,.32,.59);
   const icons=mapped((c,w,h)=>{
-    c.fillStyle='#94979b';c.fillRect(0,0,w,h);
+    const metal=c.createLinearGradient(0,0,0,h);
+    metal.addColorStop(0,'#808182');metal.addColorStop(.21,'#bcbebf');metal.addColorStop(1,'#818385');
+    c.fillStyle=metal;c.fillRect(0,0,w,h);
     for(let i=0;i<2;i++){
       const x=128+i*256;
       const legend=(s,a,b,size)=>label(c,s,x+a,128+b,size,'#13161b','Arial','bold');
@@ -621,12 +686,15 @@ export function interior(parent) {
     const reflect=pts=>pts.map(([x,y])=>[x*s,y]);
     const top=[[.054,.036],[.099,.038],[.134,.034],[.16,.041],[.165,.029],[.167,-.017],[.142,-.004],[.097,-.004],[.088,-.01],[.076,-.066],[.078,-.073],[.094,-.084],[.121,-.097],[.104,-.121],[.066,-.104],[.044,-.056]];
     // The lower end of both parts tucks into the leather at the same angle.
-    const support=panel(wheel,rim,reflect(top),-.019,.028,.005);
+    const support=panel(wheel,rim,reflect(top),-.02,.027,.008);
     support.rotation.x=.092;
     const upper=[[.07,.039],[.096,.037],[.119,.034],[.122,.03],[.122,.001],[.118,-.002],[.095,-.004],[.089,-.006],[.085,-.013],[.075,-.062],[.076,-.07],[.079,-.075],[.09,-.082],[.104,-.089],[.12,-.097],[.127,-.102],[.11,-.124],[.102,-.122],[.064,-.104],[.052,-.093]];
-    const alloy=panel(wheel,spokeMetal,reflect(upper),.009,.01,.0026);
+    const alloy=panel(wheel,spokeMetal,reflect(upper),.009,.009,.0035);
     alloy.rotation.x=.092;
-    const buttons=group(wheel,s*.1,.018,.021);buttons.rotation.z=-s*.085;
+    hose(wheel,trim,[[.122*s,.036,.018],[.125*s,.015,.019],[.123*s,-.003,.018],
+      [.093*s,-.008,.017],[.082*s,-.035,.014],[.079*s,-.069,.011],
+      [.092*s,-.081,.01],[.123*s,-.098,.009]],.0013,28);
+    const buttons=group(wheel,s*.103,.018,.022);buttons.rotation.z=-s*.085;
     box(buttons,trim,0,0,0,.04,.036,.006,.003);
     box(buttons,spokeMetal,0,0,.003,.038,.034,.007,.003);
     const legends=face(buttons,icons,0,0,.0067,.035,.031);
@@ -643,21 +711,36 @@ export function interior(parent) {
   }
   rod(cab,dark,[center,.70,-.512],[center,.797,-.257],.068,32,.051);
   const horn=group(wheel,0,-.009,.003);
-  cushion(horn,leather,[
-    [-.104,.015,.004,.01],[-.102,.046,.018,.011],[-.096,.061,.029,.011],
-    [-.086,.065,.033,.011],[-.064,.067,.035,.012],[-.012,.077,.039,.012],
-    [.012,.08,.039,.012],[.033,.081,.036,.011],[.044,.077,.03,.01],
-    [.052,.062,.023,.01],[.057,.044,.019,.009],[.059,.003,.012,.009]
-  ]);
+  // The upper lip wraps at the sides, then steps into the trapezoidal airbag.
+  // Use the very same cross sections for the seam and the embossed lettering.
+  const padRows=[
+    [-.089,.002,.003,.009],[-.088,.039,.015,.011],[-.084,.057,.025,.011],
+    [-.079,.063,.031,.011],[-.07,.065,.034,.011],[-.045,.067,.036,.012],
+    [-.013,.071,.038,.012],[.009,.078,.039,.012],[.017,.081,.039,.012],
+    [.02,.082,.039,.012],[.025,.083,.039,.012],[.033,.083,.037,.012],
+    [.041,.081,.032,.011],[.047,.076,.028,.01],[.051,.064,.024,.01],
+    [.054,.045,.02,.009],[.055,.002,.002,.009]
+  ];
+  cushion(horn,leather,padRows);
+  const hornSeam=Array.from({length:25},(_,j)=>{
+    const a=(j/12-1)*1.34;
+    return [.082*Math.sign(a)*Math.abs(Math.sin(a))**.62,.017,.012+.039*Math.cos(a)**.62];
+  });
+  hose(horn,dark,hornSeam,.00105,28);
   for(const s of [-1,1]){
-    hose(horn,dark,[[s*.026,.003,.05],[s*.056,.005,.042],[s*.071,.006,.03],[s*.078,.007,.022]],.0008,8);
-    hose(horn,dark,[[s*.056,.018,.042],[s*.061,.015,.04],[s*.067,.016,.036]],.0007,5);
+    const mark=group(horn,s*.065,.029,.039,0,s*.44);
+    hose(mark,trim,[[-.004,-.001,0],[-.001,-.001,0],[.002,-.003,0],[.002,.002,0],[-.001,.001,0],[-.004,.001,0]],.00058,8);
   }
-  const srs=mapped((c)=>{c.fillStyle='#202227';c.fillRect(0,0,256,64);label(c,'AIRBAG',128,32,40,'#57595a','Arial','bold');},256,64,0x202227);
+  const srs=mapped((c)=>{
+    c.fillStyle='#232427';c.fillRect(0,0,256,64);
+    rect(c,5,7,246,50,10,'#1c1d1e','#161719',3);
+    label(c,'AIRBAG',128,34,35,'#444549','Arial','bold');
+  },256,64,0x202227);
   srs.name='airbag emblem';
-  face(horn,srs,0,-.06,.0478,.041,.01);
-  soft(horn,chrome,0,.005,.049,.066,.028,.009);
-  const logo=add(horn,new T.CircleGeometry(1,48),badge,0,.005,.054);
+  face(horn,srs,0,-.042,.0487,.043,.011).rotation.x=-.077;
+  soft(horn,dark,0,.015,.049,.072,.031,.009);
+  soft(horn,spokeMetal,0,.015,.051,.068,.028,.009);
+  const logo=add(horn,new T.CircleGeometry(1,48),badge,0,.015,.0558);
   logo.scale.set(.03,.012,1);
   for(const [x,h,w] of [[-.51,.063,.055],[-.405,.063,.059],[-.295,.093,.039]]){
     rod(cab,dark,[x,.522,-.644],[x,.418,-.487],.009);
@@ -666,7 +749,7 @@ export function interior(parent) {
     for(let k=-2;k<=2;k++)box(ped,black,k*w/6,0,.009,.004,h*.78,.003,.001);
   }
   // Manual shift console, leather gaiter, handbrake and twin drinks recess.
-  const consoleMetal=material(0x64666b,.55,.55);
+  const consoleMetal=material(0x37383b,.57,.39);
   const rubber=material(0x111316,.66,.28);
   box(cab,lower,0,.366,-.009,.249,.202,.952,.031);
   box(cab,dark,0,.451,-.134,.226,.031,.723,.015);
@@ -732,21 +815,22 @@ export function interior(parent) {
   // Seat facings are separate contoured cloth patches. Their UV scale keeps
   // the characteristic fine crosshatch visible in passenger views.
   function upholstery(p,point,flip=false){
-    const a=[],uv=[],ix=[];
-    for(let j=0;j<=12;j++) for(let i=0;i<=10;i++){
-      const u=i/10,t=j/12;
+    const a=[],uv=[],ix=[],cols=16,rows=32;
+    for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+      const u=i/cols,t=j/rows;
       a.push(...point(2*u-1,t));uv.push(u,t);
-      if(i<10&&j<12){
-        const k=11*j+i;
-        if(flip) ix.push(k,k+11,k+1,k+1,k+11,k+12);
-        else ix.push(k,k+1,k+11,k+1,k+12,k+11);
+      if(i<cols&&j<rows){
+        const k=(cols+1)*j+i,l=k+cols+1;
+        if(flip) ix.push(k,l,k+1,k+1,l,l+1);
+        else ix.push(k,k+1,l,k+1,l+1,l);
       }
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(a,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geo.setIndex(ix);geo.computeVertexNormals();add(p,geo,inset,0,0,0);
-    for(const s of [-1,1])hose(p,cloth,Array.from({length:7},(_,i)=>point(s,i/6)),.0032,10);
+    for(const s of [-1,1])hose(p,dark,Array.from({length:9},(_,i)=>point(s,i/8)),.002,16);
+    for(const t of [0,1])hose(p,dark,Array.from({length:9},(_,i)=>point(i/4-1,t)),.002,12);
   }
   function headrest(p,x,y,z,w,h){
     for(const s of [-1,1]){
@@ -754,8 +838,14 @@ export function interior(parent) {
       rod(p,dark,[x+.055*s,y-h*.5-.066,z],[x+.055*s,y-h*.5-.04,z],.013);
     }
     const rest=group(p,x,y,z,-.15);
-    cushion(rest,cloth,[[-.515*h,.002,.001,0],[-.49*h,w*.29,.042,0],[-.42*h,w*.449,.055,0],[-.22*h,w*.498,.063,0],[h*.16,w*.5,.066,0],[h*.34,w*.45,.059,0],[h*.46,w*.331,.038,0],[h*.51,w*.002,.001,0]]);
-    for(const s of [-1,1])hose(rest,trim,[[s*.404*w,-.4*h,-.032],[s*.432*w,.04*h,-.041],[s*.36*w,.39*h,-.025]],.0016,10);
+    const sections=[[-.515,.002,.001],[-.49,.29,.042],[-.42,.449,.055],[-.22,.498,.063],
+      [.16,.5,.066],[.34,.45,.059],[.46,.331,.038],[.51,.002,.001]];
+    cushion(rest,cloth,sections.map(([a,b,d])=>[a*h,b*w,d,0]));
+    for(const s of [-1,1]){
+      const seam=sections.slice(1,-1).map(([a,b,d])=>[s*b*w*.857,a*h,-.75*d]);
+      hose(rest,dark,seam,.00165,16);
+      hose(rest,trim,seam.map(([x,y,z])=>[x-.003*s,y,z-.0025]),.00065,16);
+    }
   }
   for(const s of [-1,1]){
     const seat=group(cab,s*.39,.47,.10);
@@ -763,11 +853,12 @@ export function interior(parent) {
     for(const k of [-1,1])box(seat,black,k*.178,-.165,.002,.036,.038,.524,.009);
     cushion(seat,cloth,[[-.092,.197,.184,0],[-.074,.229,.235,0],[-.029,.242,.253,0],[.017,.238,.246,0],[.032,.213,.233,.001],[.035,.001,.001,0]]);
     for(const k of [-1,1]){
-      soft(seat,cloth,k*.191,.01,-.001,.11,.124,.477);
+      soft(seat,cloth,k*.184,.01,-.001,.127,.124,.48);
       const wing=soft(seat,cloth,k*.169,.273,.195,.14,.503,.174);
       wing.rotation.x=.245;
     }
-    const seatTop=(u,t)=>[u*(.158-.012*t),.036+.01*u*u+.009*(1-t)-.055*Math.exp(-t*22),-.224+t*.447];
+    const seatTop=(u,t)=>[u*(.152-.012*t),.036+.005*u*u+.006*(1-t)-.032*Math.exp(-t*22)
+      +.003*Math.sin(PI*t*3)**2,-.219+t*.422];
     upholstery(seat,seatTop,true);
     for(const t of [.36,.372])hose(seat,cloth,[-1,-.5,0,.5,1].map(u=>seatTop(u,t)),.0014,8);
     for(const k of [-1,1]){
@@ -776,7 +867,7 @@ export function interior(parent) {
     }
     const back=group(seat,0,.025,.202,.235);
     cushion(back,cloth,[[-.045,.20,.066,0],[.004,.223,.086,0],[.128,.227,.093,0],[.241,.219,.08,0],[.35,.208,.072,0],[.452,.194,.066,0],[.49,.181,.061,0],[.52,.154,.049,0],[.536,.095,.032,0],[.542,.001,.001,0]]);
-    const backTextile=(u,t)=>[u*(.146-.035*t),.012+t*.365,-.095-.012*Math.sin(PI*t)+.02*t-.009*u*u];
+    const backTextile=(u,t)=>[u*(.146-.035*t),.012+t*.39-.014*t*u*u,-.095-.012*Math.sin(PI*t)+.02*t-.009*u*u];
     upholstery(back,backTextile,true);
     hose(back,cloth,[-1,-.5,0,.5,1].map(u=>backTextile(u,1)),.002,9);
     box(back,cloth,0,.205,.08,.34,.189,.038,.016);
@@ -801,12 +892,16 @@ export function interior(parent) {
   box(bench,cloth,0,.231,.005,1.314,.496,.144,.061);
   for(const s of [-1,1]){
     const seat=group(cab,s*.409,.53,.917);
-    upholstery(seat,(u,t)=>[u*.17,.002+.012*u*u+.009*(1-t)-.033*Math.exp(-t*44),-.221+.412*t],true);
+    const basePanel=(u,t)=>[u*.17,.002+.012*u*u+.009*(1-t)-.033*Math.exp(-t*44)
+      +.005*Math.sin(t*PI*3)**2,-.221+.412*t];
+    upholstery(seat,basePanel,true);
     soft(seat,cloth,s*.187,-.019,0,.1,.118,.46);
     const back=group(bench,s*.409,0,0);
-    upholstery(back,(u,t)=>[u*(.169-.023*t),.027+.34*t,-.072-.013*u*u-.011*Math.sin(PI*t)],true);
+    const backPanel=(u,t)=>[u*(.169-.023*t),.018+.38*t-.022*u*u*t**4,
+      -.074-.013*u*u-.011*Math.sin(PI*t)-.0045*Math.sin(PI*4*t)**2];
+    upholstery(back,backPanel,true);
     soft(back,cloth,s*.187,.218,-.029,.101,.436,.142);
-    headrest(cab,.414*s,1.063,1.285,.209,.142);
+    headrest(cab,.414*s,1.045,1.285,.22,.149);
     // Two outboard retractors. Follow the bolster down to the sill anchor.
     const strap=material(0x1a1b1d,.94);
     const ribbon=[[.639,1.007,1.23],[.609,.973,1.196],[.569,.89,1.143],
@@ -832,12 +927,16 @@ export function interior(parent) {
     box(lock,black,0,0,0,.051,.059,.053,.008);
     box(lock,red,0,.028,-.008,.036,.013,.029,.004);
     box(lock,trim,0,.029,.014,.033,.009,.007,.002);
-    for(const y of [.134,.208,.282]){
-      const t=(y-.027)/.34;
-      hose(back,cloth,[-1,-.5,0,.5,1].map(u=>[u*(.169-.023*t),y,-.0735-.013*u*u-.011*Math.sin(PI*t)]),.0012,10);
+    for(const [part,point,rows] of [[back,backPanel,4],[seat,basePanel,3]]){
+      for(let i=1;i<rows;i++)for(const d of [-.007,0,.007]){
+        const path=Array.from({length:9},(_,j)=>point(j/4-1,i/rows+d));
+        hose(part,d?trim:dark,path,d ? .0007 : .00145,12);
+      }
     }
-    for(const t of [.36,.66])hose(seat,cloth,[-1,-.5,0,.5,1].map(u=>[.17*u,.0034+.012*u*u+.009*(1-t),-.221+.412*t]),.0018,9);
-    soft(bench,cloth,.187*s,.22,-.076,.089,.39,.115);
+    const bolster=group(bench,.185*s,.01,-.07);
+    cushion(bolster,cloth,[[-.008,.031,.034,0],[.045,.042,.053,0],[.2,.044,.056,0],
+      [.345,.042,.051,0],[.389,.036,.036,0],[.407,.025,.017,0],[.409,.001,.001,0]]);
+    hose(bolster,dark,[[.021*s,.03,-.048],[.02*s,.2,-.054],[.019*s,.348,-.049],[.016*s,.386,-.037]],.00135);
   }
   // Folded-down centre armrest, hinge pins and the shadowed recess behind it.
   box(bench,dark,0,.221,-.076,.293,.407,.026,.011);
@@ -848,8 +947,19 @@ export function interior(parent) {
     hose(cab,cloth,[[.11*s,.612,1.059],[.115*s,.611,.976],[.114*s,.611,.807],[.103*s,.607,.77]],.0021,18)
   }
   box(cab,cloth,0,.567,.921,.249,.092,.329,.036);
+  for(const s of [-1,1]){
+    hose(cab,dark,[[0,.596,.761],[s*.085,.596,.762],[s*.112,.596,.774],[s*.121,.596,.815],[s*.121,.596,1.034]],.0015,22);
+  }
   box(cab,dark,0,.567,.755,.113,.021,.008,.003);
-  // Door trims
+  // Door trims. The low grille is an inset perforated panel under
+  // a tapered pull, with a small tweeter beside the rear release handle.
+  const grille=mapped((c,w,h)=>{
+    c.fillStyle='#292a2c';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=7)for(let x=y%14?4:0;x<w;x+=8){
+      c.fillStyle='#48494b';c.beginPath();c.arc(x,y+1,2.5,0,2*PI);c.fill();
+      c.fillStyle='#090a0c';c.beginPath();c.arc(x,y,2.5,0,2*PI);c.fill();
+    }
+  },384,384,0x1a1a1b,0,.84);
   for(const s of [-1,1]) {
     // Door cards are modelled in elevation, front of car to the left for +z glass.
     for(const rear of [false,true]){
@@ -862,17 +972,38 @@ export function interior(parent) {
       panel(ridge,dark,outline([[-1,.896],[-1,.9],[1,.939],[1,.935]]),.056,.004,.001);
       panel(door,dashTop,outline([[-1,low],[rear?.57:1,low],[1,.639],[1,.883],[-1,.834]]),-.044,.077,.012);
       panel(door,lower,outline([[-.95,.544],[-.79,.62],[-.32,.673],[.85,.737],[.933,.691],[.894,.492],[.738,.46],[-.754,.489]]),.042,.011,.012);
-      panel(door,satin,outline([[-.348,.755],[-.257,.786],[.67,.815],[.853,.807],[.781,.794],[-.297,.749]]),.046,.005,.004);
+      const insert=[[-.49,.671],[-.432,.687],[.55,.763],[.715,.755],[.763,.721],[.705,.569],[.642,.54],[-.176,.537]];
+      panel(door,black,outline(insert),.048,.01,.011);
+      panel(door,cloth,outline(insert),.054,.011,.008);
+      hose(door,dark,outline([[-.397,.677],[.107,.716],[.557,.75],[.688,.742],[.736,.714],[.691,.592]])
+        .map(([x,y])=>[x,y,.073]),.00165,26);
       const recess=[[-.733,.732],[-.755,.749],[-.75,.785],[-.712,.802],[-.45,.811],[-.402,.801],[-.395,.779],[-.44,.75],[-.54,.735]];
       panel(door,lower,outline(recess),.041,.006,.006);
       panel(door,black,outline(recess),.049,.003,.002);
       const handleX=u=>s*span*u;
-      hose(door,spokeMetal,[[handleX(-.677),.754,.058],[handleX(-.622),.756,.066],[handleX(-.533),.764,.069],[handleX(-.486),.781,.057]],.011,12);
-      box(door,dark,handleX(-.696),.767,.063,.021,.041,.013,.005);
+      const release=[[-.632,.765],[-.626,.772],[-.61,.777],[-.575,.781],[-.49,.785],
+        [-.457,.784],[-.443,.781],[-.44,.776],[-.444,.771],[-.459,.767],
+        [-.491,.763],[-.58,.755],[-.612,.755],[-.625,.758]];
+      panel(door,spokeMetal,outline(release),.054,.011,.005);
+      hose(door,chrome,outline([[-.613,.772],[-.559,.776],[-.461,.777]]).map(([x,y])=>[x,y,.07]),.0015,9);
+      box(door,dash,handleX(-.682),.767,.063,.022,.044,.016,.005).rotation.z=s*.22;
+      box(door,trim,handleX(-.689),.778,.071,.011,.006,.002,.0009);
+      if(rear){
+        const tweeter=group(door,handleX(-.868),.748,.048);
+        disc(tweeter,black,0,0,0,.03,.008);
+        ring(tweeter,trim,0,0,.005,.027,.002);
+        add(tweeter,new T.CircleGeometry(.025,32),grille,0,0,.005);
+      }
       box(door,leather,0,.504,.072,span*1.595,.066,.114,.029);
       hose(door,trim,[[handleX(-.682),.516,.128],[handleX(-.437),.516,.13],[handleX(.332),.517,.13],[handleX(.712),.519,.128]],.001,14);
-      hose(door,spokeMetal,[[handleX(-.439),.667,.055],[handleX(-.401),.641,.094],[handleX(-.202),.562,.116],[handleX(-.072),.531,.113],[handleX(.025),.523,.103]],.016,16);
-      box(door,dark,handleX(-.42),.658,.06,.05,.056,.028,.013);
+      const grip=[[-.449,.671,.07],[-.411,.657,.086],[-.307,.608,.107],
+        [-.197,.565,.12],[-.092,.534,.12],[-.033,.528,.113]];
+      const rail=grip.map(([u,y,z])=>[handleX(u),y,z]);
+      hose(door,dark,rail.map(([x,y,z])=>[x,y,z-.004]),.019,24);
+      hose(door,spokeMetal,rail,.016,24);
+      hose(door,satin,rail.map(([x,y,z])=>[x,y+.007,z+.013]),.0022,18);
+      soft(door,spokeMetal,handleX(-.058),.531,.112,.073,.035,.048);
+      soft(door,dark,handleX(-.445),.665,.068,.064,.05,.041);
       const controls=group(door,-s*.53*span,.538,.089,-PI/2);
       box(controls,black,0,0,0,.122,.053,.01,.004);
       for(let j=0;j<(s===-1&&!rear?4:1);j++){
@@ -880,10 +1011,10 @@ export function interior(parent) {
         box(controls,dash,x,y,.008,.037,.018,.012,.005);
         box(controls,alu,x+.009,y,.015,.003,.013,.001);
       }
-      const speaker=group(door,-.736*span*s,.411,.053);
-      disc(speaker,black,0,0,0,.073);
-      ring(speaker,trim,0,0,.002,.074,.003);
-      for(let j=-6;j<=6;j++)box(speaker,dark,0,j*.009,.003,Math.sqrt(.067**2-(j*.009)**2)*2,.005,.002);
+      const speaker=group(door,-.712*span*s,rear?.44:.413,.046);
+      box(speaker,black,0,0,0,.175,.131,.016,.007);
+      box(speaker,dash,0,0,.007,.168,.125,.014,.006);
+      face(speaker,grille,0,0,.0144,.156,.113);
     }
   }
   // Rectangular welded steel mesh, shaped upper corners, bolted at four points.

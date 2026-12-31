@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {plate,medallion} from './wheels.js';
+import {plate,medallion,archLiner} from './wheels.js';
 
 const {sqrt,abs,pow,max,min,PI,sin,cos}=Math;
 const clamp=x=>min(1,max(0,x)),mix=(x,y,a)=>x+(y-x)*a;
@@ -16,10 +16,11 @@ function mat(name,c,r=.4,m=.1,p={}){return new T.MeshStandardMaterial({name,colo
 export const paint=mat("Sea Grey",0x545c63,.235,.62);
 const trim=mat("Tworzywo",0x16181a,.51,.08),gap=mat("Szczelina",0x080a0c,.83,0),jet=mat("Czerń",0x0a0e12,.22,.34),
  steel=mat("Satyna",0xb5b8b9,.28,.7),chrome=mat("Chrom",0xdfe2e4,.137,.92),liner=mat("Podsufitka",0xb3b1a8,.92,0),
- glass=mat("Szkło",0x243b44,.136,.4,{transparent:true,opacity:.37,depthWrite:false,side:T.DoubleSide}),
- glass2=glass.clone(),sideGlass=mat("Szkło boczne",0x111f23,.23,.26,{transparent:true,opacity:.73,depthWrite:false}),rubber=mat("Uszczelka",0x14171b,.46),
+ glass=mat("Szkło",0x2f4857,.116,.54,{transparent:true,opacity:.465,depthWrite:false,side:T.DoubleSide}),
+ glass2=new T.MeshPhysicalMaterial({name:"Szkło tylne",color:0x111d23,roughness:.228,specularIntensity:.085,
+  transparent:true,opacity:.789,depthWrite:false,side:T.DoubleSide}),
+ sideGlass=mat("Szkło boczne",0x182730,.155,.39,{transparent:true,opacity:.615,depthWrite:false}),rubber=mat("Uszczelka",0x14171b,.46),
  mirror=mat("Lusterko",0x9baeb6,.13,.81);
-glass2.name="Szkło tylne";glass2.opacity=.61;glass2.envMapIntensity=.24;
 export const bulbs={};
 function light(name,c,l,r=.24,m=.4){
  const b=mat(name,c,r,m,{emissive:l,emissiveIntensity:0});bulbs[name]=b;return b;
@@ -91,7 +92,7 @@ function width(x,y) {
  if(y>l)base=interp((y-l)/(h-l),[[0,0],[.09,-.011],[.33,-.025],[.7,-.043],[1,-.071]]);
  // The rear corner narrows at the valance, without a second flare below the lamp.
  if(x<-1.79){
-  const roll=interp(y,[[.26,-.077],[.325,-.048],[.406,-.028],[.443,-.02],[.54,-.009],[.72,.002],[.86,.001],[1,0]]);
+  const roll=interp(y,[[.26,-.102],[.32,-.067],[.367,-.039],[.406,-.034],[.443,-.029],[.463,-.022],[.54,-.009],[.62,-.003],[.721,-.001],[.86,-.002],[1,0]]);
   base=mix(base,roll,clamp((-1.79-x)/.22)*clamp((1.012-y)/.075))
  }
  // Keep the front and rear junctions on the bumper profiles.
@@ -121,12 +122,13 @@ function archY(x){
  let d=abs(abs(x)-1.425);return d>=.358?bot(x):.315+sqrt(max(0,.358**2-d*d));
 }
 function capHeight(f,z){
- return f?interp(abs(z),[[0,.671],[.285,.671],[.374,.674],[.434,.688],[.513,.753],[.57,.775],[.684,.779],[.772,.805],[.86,.831]]):interp(abs(z),[[0,1.11],[.58,1.105],[.83,1.091]]);
+ return f?interp(abs(z),[[0,.671],[.281,.673],[.369,.682],[.437,.707],[.516,.747],[.573,.772],[.69,.79],[.804,.803],[.86,.82]]):interp(abs(z),[[0,1.11],[.58,1.105],[.83,1.091]]);
 }
 function endX(f,y){
  return f?interp(y,[[.14,2.224],[.193,2.278],[.256,2.296],[.424,2.343],[.491,2.35],[.557,2.336],[.635,2.296],[.705,2.237],[.76,2.173],[.829,2.078]]):
- interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.349],[.324,-2.38],[.411,-2.411],[.438,-2.414],
- [.45,-2.42],[.522,-2.428],[.602,-2.421],[.635,-2.412],[.648,-2.395],[.653,-2.382],[.675,-2.375],[.841,-2.36],[.866,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.34],[1.11,-2.365]]);
+ interp(y,[[.16,-2.239],[.23,-2.283],[.275,-2.332],[.336,-2.379],[.367,-2.403],[.413,-2.411],[.443,-2.413],
+ [.459,-2.422],[.52,-2.42735],[.604,-2.42735],[.63,-2.424],[.643,-2.413],[.667,-2.395],[.695,-2.386],[.76,-2.377],[.838,-2.365],
+ [.865,-2.388],[.921,-2.381],[.96,-2.365],[1.044,-2.355],[1.11,-2.365]]);
 }
 function cap(f,z,y,off=0){
  let x=f?F:B, w=width(x,y),t=clamp(abs(z)/w);
@@ -136,6 +138,11 @@ function cap(f,z,y,off=0){
  const edge=.37-.42*(.866-y)-abs(z),low=y-.69;
  const corner=(edge+low-Math.hypot(edge-low,.015))*.5;
  let recess=f?0:.058*ease(corner/.041)*ease((.873-y)/.022);
+ // Shallow pressed recess for the centre brake light, feathered at each end.
+ if(!f&&y>1.012){
+  let cut=.48-abs(z)-1.7*(1.085-y);
+  recess+=.009*ease(cut/.124)*ease((y-1.019)/.029)*ease((1.098-y)/.019)
+ }
  return [mix(x,endX(f,y)+recess,k)+(f?1:-1)*off*(.19+.81*k),y,z+Math.sign(z)*off*(1-k)];
 }
 function sheet() {
@@ -160,8 +167,8 @@ function sheet() {
    let arch=(u,d=0)=>{let a=PI*clamp((u-.1)/.8),x=axle+(.358+d)*cos(a),y=.315+(.358+d)*sin(a);
     if(u<.1||u>.9)y=mix(bot(x),.315,min(u,1-u)*10);return [x,y]};
    let at=(u,d=0)=>side(...arch(u,d),s);
-   skin(trim,80,3,(u,v)=>{let [x,y,z]=at(u);return [x,y,z-v*s*.29]});
-   skin(gap,80,2,(u,v)=>{let [x,y]=arch(u);return [x,mix(.168,y,v),s*.65]});
+   skin(archLiner,80,3,(u,v)=>{let [x,y,z]=at(u);return [x,y,z-v*s*.29]});
+   skin(archLiner,80,2,(u,v)=>{let [x,y]=arch(u);return [x,mix(bot(x),y,v),s*.65]});
    skin(paint,80,5,(u,v)=>{let [x,y,z]=at(u,.005*v);return [x,y,z-.014*(1-v)**2*s]});
    strip(paint,u=>at(u,.004),.003,90)
   }
@@ -194,11 +201,11 @@ function sheet() {
    let t=2*u-1,y=mix(capHeight(f,t*width(x,topEdge(x))),topEdge(x),pow(t,24)),z=t*width(x,y);
    let p=cap(f,z,y),x1=mix(x0,x,v),w=width(x1,topEdge(x1)),r=1-t*t;
    let c=f?.019:.017;
-   let h=mix(topEdge(x0)+c*r,p[1],v)+r*(f?.047:.009)*sin(v*PI);
-   let ridge=f?interp(abs(t),[[0,0],[.512,0],[.617,-.001],[.654,.003],[.685,.012],[.713,.007],[.802,.004],[1,0]])*sin(PI*v):0;
+   let h=mix(topEdge(x0)+c*(f?1-t*t*.82-.18*t**8:r),p[1],v)+r*(f?.047:.009)*sin(v*PI);
+   let ridge=f?interp(abs(t),[[0,0],[.478,0],[.593,-.001],[.627,.005],[.651,.009],[.67,.005],[.733,.003],[1,0]])*sin(PI*v)*ease((.83-v)/.58):0;
    // Keep the full-height wing at |t|=1 and meet the nose at v=1.
    const shoulder=topEdge(x1)-(f?(topEdge(x)-p[1])*v:0);
-   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,shoulder,pow(t,12))+ridge,mix(t*w,z,v**3)];
+   return [mix(x0+(f?.161:-.139)*r,p[0],v),mix(h,shoulder,pow(t,12))+ridge,f?t*w+(z-t*width(x,topEdge(x)))*v**3:mix(t*w,z,v**3)];
   };
   if(f){
    // Match the two grids exactly at the leading edge, including the rolled
@@ -477,11 +484,11 @@ function frontPocket(t,y){
  }
  return max(lamp,fogPocket,mouth(true,(y-.505)/.132),mouth(false,(y-.211)/.243))
 }
-const gridPlastic=mat('Żebra wlotów',0x30383e,.47,.17);
-const aperture=mat('Wnęka wlotu',0x08090b,.78,0);
+const gridPlastic=mat('Żebra wlotów',0x262b31,.57,.11);
+const aperture=mat('Wnęka wlotu',0x04060a,.88,.02,{envMapIntensity:.1});
 const reflector=mat('Lustro odbłyśnika',0xc1c8cc,.145,.88);
 const bright=mat('Fasety',0xced4d5,.244,.6);
-const glassFront=mat('Klosz czołowy',0xb3c1c7,.124,.5,{transparent:true,depthWrite:false,opacity:.138});
+const glassFront=mat('Klosz czołowy',0x8dabb8,.084,.53,{transparent:true,depthWrite:false,opacity:.159});
 function grilles(){
  part="Grille";
  for(const upper of [true,false]){
@@ -507,13 +514,13 @@ function grilles(){
    else while(hi>0&&mouthWidth(false,hi)<abs(z)+.004)hi-=.01;
    if(hi<=lo)continue;
    const at=(v,d)=>station(z,mix(lo,hi,v),d);
-   skin(trim,15,2,(v,t)=>at(v,mix(-.029,.004,t)));
-   strip(gridPlastic,v=>at(v,.0035),upper?.0024:.0027,16,5);
+   skin(aperture,15,2,(v,t)=>at(v,mix(-.029,.004,t)));
+   strip(gridPlastic,v=>at(v,.0035),upper?.0019:.0023,16,5);
   }
   for(let i=1;i<6;i++){
    const v=limit*i/6;
-   skin(trim,38,2,(u,t)=>map(u,v,mix(-.026,.008,t)));
-   strip(gridPlastic,u=>map(u,v,.008),upper?.0028:.0032,36,6);
+   skin(aperture,38,2,(u,t)=>map(u,v,mix(-.026,.008,t)));
+   strip(gridPlastic,u=>map(u,v,.008),upper?.0022:.0027,36,6);
   }
   if(upper){
    frame((u,v)=>map(u,v,.006),trim,.0068);
@@ -531,7 +538,7 @@ function grilles(){
    strip(steel,u=>map(u,0,.008),.0028,56);
   }
  }
- badge(true,.571,.086);
+ badge(true,.571,.09);
  const tab=plate();tab.position.set(2.362,.383,0);root.add(tab);
  box(trim,[2.34,.383,0],[.042,.127,.533],.009);
  const eye=(u,v,d)=>cap(true,.504+.024*v*cos(2*PI*u),.411+.024*v*sin(2*PI*u),d);
@@ -562,6 +569,65 @@ function well(point,bulb,depth,rim){
  skin(smoke,36,5,(u,v)=>ring(u,mix(.002,.177,v),depth+.018-.006*v*v));
  strip(steel,u=>ring(u,.148,depth+.014),.001,32);
 }
+// Reflector headlamp. The cavities share a raised brow. The inner beam
+// has a rising floor at the nose, the outer one a wide, almost flat foot.
+// Work in lens coordinates so the silvering still follows the wing in 3/4 view.
+const bevel=mat('Ramka odbłyśnika',0x797f83,.17,.92);
+const recess=mat('Cień wewnątrz reflektora',0x2c3032,.38,.61);
+function halogen(L,main){
+ const lamp=main?low:high;
+ const cx=main?.437:.192,cy=main?.564:.475;
+ const depth=main?-.022:-.017;
+ function outline(x,y,d){
+  const w=main?.144:.082;
+  const u=cx+w*x+(main?-.012:.019)*y;
+  const v=cy+(main?.34:.291)*y+(main?-.034:.084)*x
+     +(main?.018:-.015)*x*x;
+  return L(u,v,d)
+ }
+ function polar(u,r,d){
+  const a=2*PI*u;
+  const shape=x=>Math.sign(x)*pow(abs(x),.74);
+  return outline(shape(cos(a))*r,shape(sin(a))*r,d)
+ }
+ // Separate reflector facets, with the lamp behind the cutoff shield.
+ const bowl=r=>depth+(.004-depth)*r*r;
+ for(let i=0;i<28;i++){
+  const material=i<14?(i%3===2?chrome:bevel):i%5===2?bevel:chrome;
+  skin(material,3,8,(u,v)=>{
+   const r=.11+.89*v;
+   const flute=(u-.5)*(.0027+.0013*cos(PI*i))+.0011*sin(5*PI*v);
+   return polar((i+u)/28,r,bowl(r)+flute*r)
+  })
+ }
+ // Flat strips across the bottom half break up the reflection of the road.
+ for(let j=-5;j<=5;j++){
+  skin(j%3===0?bevel:chrome,4,6,(u,v)=>{
+   const x=.167*(j+u-.5),edge=pow(1-pow(abs(x),2/.74),.37);
+   const y=-edge*(.96-.62*v);
+   const r=pow(pow(abs(x),2/.74)+pow(abs(y),2/.74),.37);
+   return outline(x,y,bowl(r)+.0035+.004*u*(1-u))
+  })
+ }
+ skin(lamp,52,8,(u,v)=>{
+  const r=.013+.56*v;
+  return polar(u,r,bowl(r)+.006+.0012*cos(18*PI*u)*r)
+ });
+ // Deep lower return, rolled lip and the narrow shaded inner reveal.
+ skin(bevel,56,5,(u,v)=>polar(u,1+.082*v,.005+.006*sin(v*PI)-.006*v));
+ strip(main?chrome:recess,u=>polar(u,1.028,.009),main?.0018:.003,56,6);
+ strip(chrome,u=>polar(u,.983,.007),.0014,56,5);
+ if(main){
+  const bridge=(u,v)=>outline((u-.5)*.083-.06*v,-.91+.825*v,-.001+.008*v);
+  skin(chrome,4,16,bridge);
+  strip(bevel,v=>bridge(.96,v),.001,16);
+  skin(bevel,32,7,(u,v)=>polar(u,.158-.154*v,.002+.008*sin(v*PI/2)));
+  strip(chrome,u=>polar(u,.16,.003),.0012,36,5);
+ }else{
+  skin(bright,32,5,(u,v)=>polar(u,.123-.12*v,depth+.004+.008*v));
+ }
+}
+
 function headlamp(s) {
  part="Headlamp";
  const amber=signal[s>0?1:0];
@@ -571,23 +637,40 @@ function headlamp(s) {
  };
  const edge=(u,v)=>clamp(12*min(u,v,1-u,1-v));
  skin(smoke,66,22,(u,v)=>L(u,v,.002-.034*edge(u,v)));
- skin(reflector,62,20,(u,v)=>L(.021+.957*u,.039+.921*v,.003-.029*edge(u,v)));
+ skin(bevel,62,20,(u,v)=>L(.021+.957*u,.039+.921*v,.003-.032*edge(u,v)));
  frame((u,v)=>L(u,v,.005),gap,.0045);
  frame((u,v)=>L(u,v,.008),rubber,.0026);
- // A small high-beam chamber sits in the inner wedge. The main reflector
- // has a broad shoulder on its outside edge, next to the turn signal.
- well((x,y,d)=>L(.174+.090*x,.393+.253*y-.058*x,d),high,-.017,.003);
- well((x,y,d)=>L(.421+.156*x+.018*x*x,.520+.35*y-.044*x,d),low,-.024,.004);
- const pilot=(u,v)=>L(.065+.049*u,.12+.105*v,.009);
- skin(pos,9,4,pilot);
- for(let i=0;i<3;i++)strip(bright,u=>L(.04+.878*u,.057+i*.023,.007-.001*i),.00086,48,5);
- const outer=(u,v,d)=>L(.615+.343*u+.031*v,.125+.79*v,d);
- skin(bright,28,8,(u,v)=>outer(u,v,.005));
- strip(steel,v=>outer(0,v,.008),.0027,20);
- skin(amber,28,7,(u,v)=>outer(.135+.805*u,.312+.125*u+.294*v,.009));
- for(let i=1;i<26;i++)strip(reflector,v=>outer(i/26,v,.011),.00068,5,4);
- for(let i=1;i<=2;i++)strip(chrome,u=>outer(.016+.96*u,.1*i,.012),.001,23);
- skin(glassFront,66,18,(u,v)=>L(u,v,.011+.014*sin(PI*u)*sin(PI*v)));
+ // The chromed bezel above the reflector pair tapers out below the indicator.
+ const brow=u=>interp(u,[[0,.07],[.10,.35],[.20,.80],[.30,.904],[.46,.924],[.558,.86],[.64,.711],[.95,.732]]);
+ skin(steel,58,5,(u,v)=>{
+  const t=.054+.893*u;
+  return L(t,mix(brow(t),.958,v),.004+.005*sin(PI*v))
+ });
+ strip(chrome,u=>L(.054+.893*u,brow(.054+.893*u),.006),.0017,58);
+ halogen(L,false);
+ halogen(L,true);
+ // Bright longitudinal lines at the inboard tip and flutes along the sill.
+ for(let j=0;j<3;j++)strip(j===1?bevel:chrome,u=>L(.03+.108*u,.1+.069*j+.19*u,.008),.0014,19,5);
+ for(let j=0;j<24;j++){
+  const t=.154+j*.018;
+  strip(j%4===0?bevel:steel,v=>L(t+.028*v,.051+.114*v,.005+.004*v),.00091,6,4)
+ }
+ skin(pos,16,4,(u,v)=>L(.072+.037*u,.217+.097*u+.10*v,.012));
+ strip(chrome,u=>L(.038+.913*u,.052,.01),.0012,54);
+ const outer=(u,v,d)=>L(.566+.386*u+.081*v*(1-u),.112+.61*v+.022*u,d);
+ skin(bevel,32,8,(u,v)=>outer(u,v,.004));
+ skin(bright,32,7,(u,v)=>outer(.035+.939*u,.046+.889*v,.006));
+ strip(chrome,v=>outer(.03,v,.009),.0024,18);
+ skin(amber,36,7,(u,v)=>outer(.09+.861*u+.086*v*(1-u),.167+.228*u+.413*v,.008));
+ for(let j=0;j<6;j++)strip(j%2?steel:reflector,u=>outer(.108+.846*u,.184+j*.078+.226*u,.009),.00072,28,5);
+ for(let i=1;i<13;i++)strip(reflector,v=>outer(i/13,.043+.85*v,.01),.00048,6,4);
+ // The row of short dark prisms is moulded into the upper chrome return.
+ for(let j=0;j<10;j++){
+  const t=.632+.031*j;
+  skin(recess,4,3,(u,v)=>L(t+.012*u+.009*v,.78+.098*v,.011))
+ }
+ skin(glassFront,66,18,(u,v)=>L(u,v,.013+.014*sin(PI*u)*sin(PI*v)));
+
  const h=.063;
  strip(gap,u=>cap(true,s*mix(.394,widthFromFoot(h)*width(F,.637),u),.637,.005),.0031,16);
  // Meet the arch on the rolled edge of the wheel opening.
@@ -628,49 +711,62 @@ function fogLamp(s){
  strip(gap,u=>base(mix(-.13,.962,u),1,.004),.0021,28)
 }
 
-// Coordinates shared by the reflector stack, the lens and the quarter-panel seam.
-// A single curved wrap avoids a rectangular patch where the lens turns onto the side.
+// The repeating prisms have a fixed pitch across the whole reflector.
+let prismatic;
+function clearReflector(){
+ if(prismatic)return prismatic;
+ const canvas=document.createElement("canvas");canvas.width=32;canvas.height=32;
+ const c=canvas.getContext("2d");
+ c.fillStyle='#353c40';c.fillRect(0,0,32,32);
+ const edge=[[0,16],[8,0],[24,0],[32,16],[24,32],[8,32]];
+ for(let i=0;i<6;i++){
+  c.fillStyle=['#7d868d','#4d555b','#ccd3d6','#f9fbf9','#8f9598','#eaedef'][i];
+  c.beginPath();c.moveTo(15,14);c.lineTo(...edge[i]);c.lineTo(...edge[(i+1)%6]);c.fill()
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
+ prismatic=mat("Pryzmat klosza",0xd5dbde,.34,.35,{map,transparent:true,opacity:.67,depthWrite:false});
+ return prismatic
+}
+const tailCover=lens.clone();
+tailCover.color.set(0x7a2c21);tailCover.opacity=.115;
+// Lens and reflector share a single curved surface around the rear quarter.
 function tail(s) {
  part="RearLamps";
- const top=u=>interp(u,[[0,.876],[.043,.94],[.225,1.014],[.397,1.041],[.52,1.027],[.785,.972],[.941,.941],[1,.92]]);
+ const top=u=>interp(u,[[0,.866],[.034,.931],[.077,.956],[.218,1.004],[.366,1.034],[.509,1.025],[.766,.974],[.934,.94],[1,.922]]);
  const lamp=(u,v,o=.009)=>{
   const y=mix(.859+.009*u,top(u),v);
-  const w=width(B,y),z=mix(.361+.023*v,w,1-(1-u)**2);
+  const w=width(B,y),z=mix(.361,w,1-(1-u)**2);
   const p=cap(false,s*z,y,o);
   p[0]+=.022*u**5*(1-(2*v-1)**4*.36);
   return p
  };
  skin(red,76,22,lamp);frame(lamp,gap,.0028);
- const bandTop=u=>Math.min(.921,top(u)-.003);
+ const bandTop=u=>Math.min(.924,top(u)-.001);
  const band=(u,v,o=.014)=>lamp(u,(.004+v*(bandTop(u)-.863-.009*u))/(top(u)-.859-.009*u),o);
  skin(tails,72,7,band);
  skin(stop,38,6,(u,v)=>band(.392+u*.548,.075+v*.84,.016));
 
- if(s<0)skin(fogRear,30,5,(u,v)=>band(.056+.251*u,.12+.75*v,.016));
+ if(s<0)skin(fogRear,30,5,(u,v)=>band(.063+.216*u,.12+.75*v,.016));
  for(let i=1;i<=3;i++)strip(red,u=>band(.014+.957*u,i*.244,.016),.00115,52);
  // E86005: indicator above stop/tail. Keep the split clear of both moving edges.
  const bright=(u,v,o=.015)=>{
-  const k=.081+u*.779,lo=.927+.0015*Math.cos(u*PI);
-  const hi=Math.max(lo+.001,top(k)-.025-.017*(2*u-1)**6);
+  const k=.085+u*.715,lo=.929+.0015*Math.cos(u*PI);
+  const hi=interp(u,[[0,.932],[.177,.975],[.398,1.001],[.61,.989],[.862,.954],[1,.93]]);
   return lamp(k,(mix(lo,hi,v)-.859-.009*k)/(top(k)-.859-.009*k),o)
  };
  skin(steel,72,14,bright);
  const dir=light(s>0?"tylP":"tylL",0xa6a9ac,0xff5100,.22,.48);
  skin(dir,45,12,(u,v)=>bright(.386+.583*u,.036+v*.928,.017));
  if(s>0)skin(rev,26,9,(u,v)=>bright(.05+.235*u,.05+.9*v,.017));
- // Prismatic facets under the clear lens.
- const prism=mat("Pryzmat klosza",0xb5bdc3,.29,.57,{vertexColors:true});
- const facet=skin(prism,66,19,(u,v)=>bright(u,v,.0171+.001*((Math.round(u*66)+Math.round(v*19))%2)));
- const colors=[];
- for(let j=0;j<=19;j++)for(let i=0;i<=66;i++){
-  const intensity=.17+.81*((i+j)%2);
-  colors.push(intensity,intensity,intensity)
+ // Project the texture along the wrap so the cells do not pinch at the tips.
+ const {position,uv}=skin(clearReflector(),66,12,(u,v)=>bright(u,v,.018)).geometry.attributes;
+ for(let i=0;i<position.count;i++){
+  const run=abs(position.getZ(i))+.72*(position.getX(i)+2.38);
+  uv.setXY(i,run/.012,position.getY(i)/.011)
  }
- facet.geometry.setAttribute("color",new T.Float32BufferAttribute(colors,3));
- // Transmit the flashing / reversing bulb through the clear prismatic cover.
- prism.transparent=true;prism.opacity=.55;prism.depthWrite=false;
  frame(bright,rib,.00115);
- skin(lens,72,16,(u,v)=>lamp(u,v,.019+.003*sin(PI*v)));
+ skin(tailCover,72,16,(u,v)=>lamp(u,v,.019+.003*sin(PI*v)));
  part="Tailgate";
  strip(gap,u=>{
   const y=.653+.448*u;
@@ -681,20 +777,20 @@ function tail(s) {
  // Upper bumper joint turns in toward the wheel arch under the lamp.
  const joint=new T.CatmullRomCurve3([[-2.075,.87],[-2.058,.797],[-2.046,.757],[-2.035,.742],[-2.01,.737],[-1.89,.735],[-1.80,.72],[-1.71,.67],[-1.659,.612],[-1.653,.59]].map(([x,y])=>new T.Vector3(x,y,0)));
  strip(gap,t=>{let {x,y}=joint.getPoint(t);return side(x,y,s,.001)},.00195,56);
- const ref=(u,v,o=.005)=>cap(false,s*(.57+.153*u+.009*(1-v)*(2*u-1)),.458-.031*v+.004*(2*u-1)**6*v,o);
+ const ref=(u,v,o=.005)=>cap(false,s*(.565+.15*u+.01*(1-v)*(2*u-1)),.451-.032*v+.006*(2*u-1)**6*v,o);
  skin(reflect,32,5,ref);frame(ref,trim,.0026);
  for(let i=1;i<4;i++)strip(red,u=>ref(u,i/4,.007),.0012,25)
 }
 function inscription(str,z,y,w) {
  const cv=document.createElement('canvas');cv.width=512;cv.height=96;
  let c=cv.getContext('2d');c.textAlign='center';c.textBaseline='middle';
- c.font='bold 78px Arial';c.letterSpacing='11px';c.lineWidth=7;c.strokeStyle='#272c31';c.strokeText(str,256,50,497);
+ c.font='bold italic 84px Arial';c.letterSpacing='7px';c.lineWidth=7;c.strokeStyle='#272c31';c.strokeText(str,256,50,497);
  let grad=c.createLinearGradient(0,11,0,84);
  ['#fff','#aeb3ba','#fefefe','#515354','#fff'].forEach((q,i)=>grad.addColorStop(i*.25,q));
  c.fillStyle=grad;c.fillText(str,256,47,497);
  let map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=6;
  let material=mat(str,0xffffff,.25,.19,{map,alphaTest:.42});
- skin(material,24,2,(u,v)=>cap(false,z+(u-.5)*w,y+.03*(v-.5),.006))
+ skin(material,24,2,(u,v)=>cap(false,z+(u-.5)*w,y+.035*(v-.5),.006))
 }
 function hatch(){
  part="Tailgate";
@@ -704,23 +800,24 @@ function hatch(){
  let tab=plate();tab.rotation.y=PI;tab.position.set(-2.333,.788,0);tab.userData.onLid=true;root.add(tab);
  inscription('MONDEO',-.454,.826,.202);inscription('2.0 TDCi',.456,.826,.136);
  badge(false,.912,.075);
- let light=(u,v,o=.01)=>cap(false,(u-.5)*(.297+.083*v),1.043+.035*v,o);
+ let light=(u,v,o=.01)=>cap(false,(u-.5)*(.302+.078*v),1.043+.035*v+.002*(2*u-1)**8*(1-v),o);
  skin(red,42,6,light);frame(light,gap,.0027);
  // Five W5W bulbs behind the red lens, attached to the hatch.
  for(let j=-2;j<=2;j++){
   const pos=cap(false,.058*j,1.061,.011);
-  oval(third,pos,[.004,.0125,.024]);
+  oval(third,pos,[.004,.0095,.022]);
  }
- skin(lens,44,8,(u,v)=>light(u,v,.016));
+ for(let i=1;i<=3;i++)strip(red,u=>light(.032+.936*u,i/4,.0154),.00077,38);
+ skin(tailCover,44,8,(u,v)=>light(u,v,.016));
  part="Valance";
- let valance=(u,v,o=.009)=>cap(false,(.70-.038*v**4)*(2*u-1),.276+.072*v-.011*v*(2*u-1)**6,o);
+ let valance=(u,v,o=.009)=>cap(false,(.72-.037*v**6)*(2*u-1),.28+.07*v-.016*v*(2*u-1)**6,o);
  skin(trim,72,8,valance);strip(gap,u=>valance(u,1),.0036,52);
  for(let i=0;i<4;i++){
   let z=(i-1.5)*.239;
-  let opening=(u,v)=>cap(false,z+(u-.5)*.186,.317+(.013*(2*v-1))*min(1,.31+sin(u*PI)*2.8),.014);
-  skin(gap,20,4,opening);frame(opening,jet,.0019);
+  let opening=(u,v)=>cap(false,z+(u-.5)*(.186-.012*(2*v-1)**4),.317+.012*(2*v-1),.014);
+  skin(gap,20,10,opening);frame(opening,jet,.0019);
  }
- strip(smoke,u=>cap(false,mix(-.78,.78,u),.458,.002),.00125,90);
+ strip(smoke,u=>cap(false,mix(-.798,.798,u),.453,.002),.00125,90);
  // Tow-eye cover on the right of the lower bumper.
  strip(smoke,u=>{
   const rounded=q=>Math.sign(q)*Math.pow(abs(q),.5);
@@ -753,14 +850,18 @@ function hatchEdge(u,s){
 }
 function rearScreen(){
  const screen=(u,v,o=0)=>canopy(rearStation(u),(2*v-1)*screenLimit(u),o);
+ const frit=glass2.clone();frit.name="Obwódka szyby";frit.color.set(0x0c1116);
+ frit.transparent=false;frit.depthWrite=true;frit.opacity=1;
  part="Tailgate";
  skin(glass2,44,46,screen,true,"Tailgate.Glass");
  for(let k of [0,1]){
   let s=k*2-1;
   skin(paint,52,8,(u,v)=>canopy(rearStation(u),s*mix(screenLimit(u),1,v)),!k,"Body");
-  skin(jet,44,4,(u,v)=>screen(u,mix(k,1-k,v*.032),.0009));
+  // The ceramic frit broadens into the rounded corners of the glass.
+  const edge=u=>.044+.057*(1-ease(u/.204))+.027*ease((u-.818)/.182);
+  skin(frit,44,4,(u,v)=>screen(u,mix(k,1-k,v*edge(u)),.0009));
   strip(trim,u=>screen(u,k,.001),.0038,54);
-  skin(jet,44,3,(u,v)=>screen(mix(k,1-k,v*(k?.07:.09)),u,.0007));
+  skin(frit,44,3,(u,v)=>screen(mix(k,1-k,v*(k?.07:.09)),u,.0007));
   strip(gap,u=>screen(k,u,.002),.0039,46);
  }
  // Painted return at the base of the window.
@@ -769,7 +870,7 @@ function rearScreen(){
  for(let k of [0,1])strip(trim,u=>screen(u,k,-.006),.008,54);
  // Printed heating wires follow the curved glass.
  const heat=mat("Ścieżki ogrzewania",0x683f2d,.6,.24);
- for(let i=0;i<10;i++)strip(heat,u=>screen(.11+.09*i,.019+.962*u,.0004),.00055,32,4);
+ for(let i=0;i<11;i++)strip(heat,u=>screen(.114+.078*i,.047+.906*u,.0004),.00039,36,4);
 }
 
 // Clip along the seam in body coordinates. Separate each triangular facet

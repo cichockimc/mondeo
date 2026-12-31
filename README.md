@@ -27,6 +27,7 @@ Test zapisuje zrzuty do shots. Inny katalog można wskazać poleceniem `node tes
 - Klapa (T) otwiera lub zamyka cały tył wraz z szybą. Ładunek (C) przełącza zestaw z teczką i pudłem segregatorów. Zmiana kamery zachowuje stan klapy. Widok bagażnika automatycznie ją otwiera.
 - Panel świateł daje dostęp do trybów reflektorów (L), kierunkowskazów, awaryjnych (H), przeciwmgielnych (F), stopu (B) i cofania. Tryb dzienny jest symulacją oświetlenia w tym egzemplarzu.
 - Scena pozwala wybrać porę dnia (N), pogodę, natężenie deszczu, wycieraczki (W), materiał diagnostyczny i eksport GLB. Automatyczna pora dnia jest przybliżeniem na podstawie położenia słońca w Warszawie. „Kopiuj link” zapisuje wybraną kamerę i ustawienia, bez ręcznej korekty obrotu i zoomu.
+- Zestaw wskaźników i radio 6000 CD pokazują bieżącą godzinę w Warszawie. Temperatura na wyświetlaczu zależy od symulowanej pogody, np. −2°C przy śniegu i 5°C w deszczu.
 - Gotowe sceny to [Dostawa](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=delivery), [Powrót nocą](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=return) i [Pierwszy śnieg](https://lab.cichocki.co.uk/ford-mondeo-mk4/?lang=pl&preset=winter).
 
 ## Publikacja i testy
@@ -65,9 +66,10 @@ Zdjęć źródłowych nie ma w kodzie. Do odtworzenia nakładek skrypt rozpoznaj
 - [Norfolk Cars, profil i tył pod kątem, Mondeo Zetec 2009](https://www.norfolkcars.co.uk/vehicle-details/used-ford-mondeo-zetec-tdci-140-for-sale-in-norfolk-u235/)
 - [MotorGiga, Mondeo 2008, tył](https://motorgiga.com/ford/mondeo/fotos/fotos-ford-mondeo-dos-volumenes-2008/167913)
 - [Mark Hopkins Car Sales, przód sprzed liftingu](https://www.markhopkinscarsales.co.uk/used-ford-mondeo-eastleigh-hampshire-6418468)
+- [Ford, lampa halogenowa 2007–2014, proporcje odbłyśników i kierunkowskazu](https://shop.ford.co.uk/products/ford-mondeo-o-s-head-light-lamp-halogen-projector-unit)
 - [Kołpak 16 cali 7S71-1130-BF](https://shop.ford.de/products/mk4-16-radzierblende-radkappe-silber-einzeln-2007-2014)
 - [Travall, kształt przegrody do liftbacka](https://travall.co.uk/products/ford-mondeo-dog-guard-2007-2010)
 - [Konsola i kierownica](https://www.njuskalo.hr/auti/ford-mondeo-karavan-1.6-oglas-36370795), [zestaw wskaźników](https://www.fordclubserbia.org/forum/viewtopic.php?t=28922)
 - [Polskie tablice, cyfry 5, 0 i 2](https://olavsplates.com/foto_p/pl_zswg502_close.jpg), [detal](https://olavsplates.com/foto_p/pl_so8074h_close.jpg), [krój cyfr i liter](https://olavsplates.com/foto_p/pl_pp97786_close.jpg)
 
-Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Wskaźniki mają statyczne grafiki. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.
+Rozmieszczenie funkcji w kloszach, lusterka, bieżnik, odcień lakieru i szczegóły wyposażenia są przybliżone. Prędkościomierz i obrotomierz pozostają w pozycji postojowej. Nie modelowano silnika, mechanizmów otwierania drzwi ani zawieszenia. Siatka jest przeznaczona do wizualizacji i składa się z osobnych powierzchni.

@@ -221,24 +221,39 @@ async function check(browser, touch) {
     },number);
     assert.deepEqual(plateEnds,[-1,1],'Registration on front and rear');
     // E86005: turn signals are in the clear, stationary upper chamber.
-    const rear=await page.evaluate(()=>{
+    const {rear,halos}=await page.evaluate(()=>{
       const out={};
       window.mondeo.car.traverse(o=>{
         if(!o.isMesh||!['tylL','tylP','stop','trzeci','mgla','cofania'].includes(o.material.name))return;
         o.geometry.computeBoundingBox();
         const {min,max}=o.geometry.boundingBox;
-        (out[o.material.name]??=[]).push({bottom:min.y,top:max.y,onLid:o.parent.name==='Liftback panel'});
+        // Parts sharing a material may be batched. Count complete triangles
+        // on either side of the centreline rather than counting meshes.
+        const {position}=o.geometry.attributes, index=o.geometry.index;
+        const z=i=>position.getZ(index?index.getX(i):i);
+        let left=0,right=0;
+        for(let i=0;i<(index?.count??position.count);i+=3){
+          if(Math.max(z(i),z(i+1),z(i+2))<-.35)left++;
+          if(Math.min(z(i),z(i+1),z(i+2))>.35)right++;
+        }
+        (out[o.material.name]??=[]).push({left,right,bottom:min.y,top:max.y,onLid:o.parent.name==='Liftback panel'});
       });
-      return out;
+      const effects=window.mondeo.scene.getObjectByName('Light_effects');
+      const halos=['reverse','rearFog'].map(k=>effects.children.filter(o=>o.name==='Glow_'+k).length);
+      return {rear:out,halos};
     });
+    assert.deepEqual(halos,[2,2]);
     for(const side of ['tylL','tylP']){
       assert.equal(rear[side].length,1);
       assert.equal(rear[side][0].onLid,false);
       assert.ok(rear.stop.every(s=>!s.onLid && s.top<rear[side][0].bottom));
     }
-    for(const light of ['trzeci','mgla','cofania']){
-      assert.equal(rear[light].length,1,light+' must not straddle the liftback seam');
-      assert.ok(rear[light][0].onLid,light+' must move with the hatch');
+    assert.equal(rear.trzeci.length,1);
+    assert.ok(rear.trzeci[0].onLid);
+    for(const light of ['mgla','cofania']){
+      const parts=rear[light];
+      assert.ok(parts.every(p=>p.onLid),light+' must move with the hatch');
+      for(const side of ['left','right'])assert.ok(parts.some(p=>p[side]>0),light+' missing on '+side);
     }
     const {cluster,radio,temp}=await page.evaluate(()=>window.instrumentText);
     assert.match(cluster,/^([01]\d|2[0-3]):[0-5]\d$/);

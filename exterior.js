@@ -747,7 +747,7 @@ function tail(s) {
  skin(tails,72,7,band);
  skin(stop,38,6,(u,v)=>band(.392+u*.548,.075+v*.84,.016));
 
- if(s<0)skin(fogRear,30,5,(u,v)=>band(.063+.216*u,.12+.75*v,.016));
+ skin(fogRear,30,5,(u,v)=>band(.063+.216*u,.12+.75*v,.016));
  for(let i=1;i<=3;i++)strip(red,u=>band(.014+.957*u,i*.244,.016),.00115,52);
  // E86005: indicator above stop/tail. Keep the split clear of both moving edges.
  const bright=(u,v,o=.015)=>{
@@ -758,7 +758,7 @@ function tail(s) {
  skin(steel,72,14,bright);
  const dir=light(s>0?"tylP":"tylL",0xa6a9ac,0xff5100,.22,.48);
  skin(dir,45,12,(u,v)=>bright(.386+.583*u,.036+v*.928,.017));
- if(s>0)skin(rev,26,9,(u,v)=>bright(.05+.235*u,.05+.9*v,.017));
+ skin(rev,26,9,(u,v)=>bright(.05+.235*u,.05+.9*v,.017));
  // Project the texture along the wrap so the cells do not pinch at the tips.
  const {position,uv}=skin(clearReflector(),66,12,(u,v)=>bright(u,v,.018)).geometry.attributes;
  for(let i=0;i<position.count;i++){

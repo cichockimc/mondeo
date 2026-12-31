@@ -6,6 +6,11 @@ const tau = 2 * Math.PI;
 const material = (color, metalness = .1, roughness = .5, extra = {}) =>
   new T.MeshStandardMaterial({color, metalness, roughness, ...extra});
 
+// The narrow space above the tread is shielded from the studio lights.
+export const archLiner = material(0x090a0b, 0, .97, {
+  name:'Nadkole', side:T.DoubleSide, envMapIntensity:.08
+});
+
 function mesh(parent, name, geometry, mat) {
   const obj = new T.Mesh(geometry, mat);
   obj.name = name;
@@ -76,7 +81,26 @@ function patches() {
     g.computeVertexNormals();
     return g;
   }
-  return {grid,lathe,finish};
+  // Build the flat web with actual openings, then sweep each moulded edge
+  // down into the steel wheel. All rings use the same local point order.
+  function cover(outer, holes, height) {
+    const loops = [outer, ...holes.map(h => h[0])];
+    const start=p.length/3;
+    for (const loop of loops) for (const v of loop) {
+      p.push(v.x*.001,v.y*.001,height(v.length())*.001);
+      rgb.push(1,1,1); uv.push(0,0);
+    }
+    for (const [a,b,c] of T.ShapeUtils.triangulateShape(outer,loops.slice(1)))
+      index.push(start+a,start+b,start+c);
+    for (const rings of holes) {
+      const n = rings[0].length;
+      grid(n,rings.length-1,(i,t)=>{
+        const v=rings[i][Math.round(t*n)%n];
+        return [v.length(),v.angle(),height(v.length())-(v.depth||0),v.shade];
+      });
+    }
+  }
+  return {grid,lathe,cover,finish};
 }
 
 function tyreMap() {
@@ -85,33 +109,30 @@ function tyreMap() {
     c.fillRect(0,0,w,h);
     c.fillStyle = '#2e2e2f';
     c.fillRect(0,100,w,200);
-    // Alternating pitches and tapered sipes on the shoulders and intermediate ribs.
+    // ContiPremiumContact 2. At positive z the outboard shoulder is
+    // braced against cornering loads. The inner rib has longer swept cuts.
     for (const sign of [-1,1]) {
       c.save();
       c.translate(0,200);
       c.scale(1,sign);
-      for (let i = -1; i <= 64; i++) {
-        const x = i*32 + sign*7 + 1.8*Math.sin(i*Math.PI/2);
-        for (const [a,b,d,e,width] of [[0,62,14,108,4.6],[14,65,27,101,1.6],[1,19,15,53,3.2],[18,23,28,44,1.7]]) {
-          c.beginPath();
-          c.moveTo(x+a,b);
+      for (let i=-1;i<=64;i++) {
+        const x=i*32+sign*7+1.8*Math.sin(i*Math.PI/2);
+        function sipe(a,b,d,e,width) {
+          c.beginPath(); c.moveTo(x+a,b);
           c.bezierCurveTo(x+a+1,b+11,x+d-1,e-9,x+d,e);
-          c.lineWidth = width + 1.8;
-          c.strokeStyle = '#383838';
-          c.stroke();
-          c.lineWidth = width;
-          c.strokeStyle = '#111113';
-          c.stroke();
+          c.lineWidth=width+1.8; c.strokeStyle='#383838'; c.stroke();
+          c.lineWidth=width; c.strokeStyle='#101012'; c.stroke();
         }
+        sipe(0,65,sign>0?8:14,108,4.1);
+        sipe(15,69,sign>0?22:28,100,1.4);
+        if(sign<0) sipe(1,27,14,66,3.5);
+        else sipe(6,27,10,39,1.9);
+        // Arrow-shaped drainage notches cut only into one side of the ribs.
+        c.fillStyle='#111214';
+        c.beginPath();
+        c.moveTo(x,67);c.lineTo(x+8,67);c.lineTo(x-3,54);c.fill();
       }
       c.restore();
-    }
-    for (let i=0;i<64;i++) {
-      c.fillStyle = '#181818';
-      const x = 32*i;
-      c.beginPath();
-      c.moveTo(x,184); c.lineTo(x+11,210); c.lineTo(x+21,217);
-      c.lineTo(x+9,213); c.lineTo(x-4,184); c.fill();
     }
     c.save();
     c.scale(1.15,1);
@@ -122,8 +143,14 @@ function tyreMap() {
       c.fillStyle='#393a3a'; c.fillText(label,x*w/1.15,355+size*.32);
     }
     c.restore();
-    for (let i=0;i<160;i++) {
-      c.fillStyle = '#303032'; c.fillRect(i*w/160,314,1.2,10);
+    for (let i=0;i<512;i++) {
+      c.fillStyle='#303032';
+      c.fillRect(i*w/512,315,1.25,i%8?8:12);
+    }
+    for (let i=0;i<6;i++) {
+      const x=w*(i+.3)/6;
+      c.fillStyle='#3a3b3c';
+      c.beginPath(); c.moveTo(x,310); c.lineTo(x+6,319); c.lineTo(x-6,319); c.fill();
     }
   });
   map.wrapS = T.RepeatWrapping;
@@ -149,44 +176,75 @@ function tyre() {
   p.lathe([...half,[321.45,0,1,200],...half.slice().reverse().map(([r,z,k,v])=>[r,-z,k,400-v])]
     .map(([r,z,k,v]) => [r,z,k,v/400]),96);
   const map = tyreMap();
-  return [p.finish(),material(0xffffff,0,.83,{vertexColors:true,map,bumpMap:map,bumpScale:.0018})];
+  const tyre=p.finish();
+  const {position,color}=tyre.attributes;
+  // A short contact patch on the road and occlusion under the wing.
+  // Preserve the tyre centre and the nominal outside diameter.
+  for(let i=0;i<position.count;i++) {
+    const y=position.getY(i), z=Math.abs(position.getZ(i)), h=y+.32145;
+    if(h<.032) position.setY(i,h*T.MathUtils.smoothstep(h,.004,.032)-.32145);
+    const shade=1-.67*T.MathUtils.smoothstep(y,.15,.316)*(1-.65*T.MathUtils.smoothstep(z,.085,.108))
+                 -.42*(1-T.MathUtils.smoothstep(h,0,.047));
+    const k=color.getX(i)*shade;
+    color.setXYZ(i,k,k,k);
+  }
+  tyre.computeVertexNormals();
+  return [tyre,material(0xffffff,0,.85,{vertexColors:true,map,bumpMap:map,bumpScale:.0018})];
 }
 
-// 7S71-1130-BF. Seven main vents flare outwards, the seven shorter slots
-// sit a half-pitch away at the outer return of the pressing.
+// Ford 7S71-1130-BF. The long scoops and short peripheral slots overlap
+// radially. Use a quarter-pitch seam so neither opening crosses the sector.
 function wheelTrim() {
-  const p = patches(), step=tau/7;
-  p.lathe([[0.01,106,.67],[28,106,.78],[30,105,.8],[32,105,.64],[35,107,.76],[38,111,.95],
-    [40,111.7,1],[43,111.5,1],[46,110,1],[55,109.5,1],[65,110,1],[71,111,1]]);
-  function vents(rows,offset) {
-    const curve = [0,.022,.06,.119,.22,.35,.5,.65,.78,.881,.94,.978,1];
-    for (let j=0;j<7;j++) {
-      const start=step*j+offset;
-      p.grid(curve.length-1,rows.length-1,(i,t)=>{
-        const [r,z,cut,depth,ao] = rows[i], fit=Math.min(1,depth/12);
-        const f=t+fit*(curve[Math.round(t*(curve.length-1))]-t);
-        const a=start+cut+(step-2*cut)*f, s=Math.min(f,1-f);
-        const edge=Math.exp(-s*16);
-        return [r,a,z-1.32*depth*edge,ao*(1-.81*edge*Math.min(1,depth/12))];
-      });
-    }
+  const p=patches(), step=tau/7, pitch=12;
+  const crown=r=>112-15*((r-80)/135)**2;
+  const polar=(r,a)=>new T.Vector2(r*Math.cos(a),r*Math.sin(a));
+  p.lathe([[.01,105,.66],[28,105,.69],[29,106,.69],[30,106,.58],[32,108,.7],[37,111,.98],
+    [41,111.5],[44,111],[47,109.5],[49,109],[52,110],[56,crown(56)]],7*pitch);
+  p.lathe([[212,crown(212)],[213,97],[214,95],[214,91,.75],[213,88,.56]],7*pitch);
+  // [distance along the centreline, half-width] at the lip and at the throat.
+  const main=[[66,0],[66,6],[67.5,9],[70,10],[95,17],[127,25],[151,28],[166,28],
+    [180,25.5],[195,20],[202,16],[204,13],[204.5,0]];
+  const throat=[[71,0],[71,5],[72,7],[74,8],[96,13],[126,19],[148,21],[161,21],
+    [173,19],[182,16],[187,13],[188,11],[188.5,0]];
+  const slot=[[181,0],[180,21],[181,25],[185,29],[194,38],[199,42],[201,42],
+    [203,39],[207,26],[209,13],[209.5,0]];
+  const slit=[[186,0],[185,19],[186,22],[188,24],[191,27],[193,29],[194,29],
+    [195,27],[197,19],[198,10],[198.5,0]];
+  const bore = (r)=>Array.from({length:16},(_,i)=>[69+r*Math.cos(tau*i/16),-r*Math.sin(tau*i/16)]);
+  const mirror=half=>half.concat(half.slice(1,-1).reverse().map(([x,y])=>[x,-y]));
+  function mould(angle, rim, opening, drop) {
+    const axis=polar(1,angle);
+    return [[0,0,1],[.09,.02,.98],[.23,.13,.94],[.81,.74,.63],[1,1,.29]].map(([t,d,k])=>
+      rim.map(([x,y],i)=>{
+        const u=x+t*(opening[i][0]-x),v=y+t*(opening[i][1]-y);
+        const pt=new T.Vector2(u*axis.x-v*axis.y,v*axis.x+u*axis.y);
+        pt.depth=d*drop;pt.shade=k;return pt;
+      }));
   }
-  // [radius, crown, half-angle of opening, edge depression, ambient occlusion]
-  vents([[71,111,0,0,1],[73,111.2,0,3,.99],[74,111.4,0,12,.96],[76,112,.086,15,1],
-    [80,112.2,.124,16,1],[86,112.7,.132,15,1],[110,112.1,.134,14,1],
-    [135,110,.132,15,1],[152,107.5,.125,15,1],[160,106.5,.114,16,1],
-    [165,105.4,.08,15,.99],[168,105,.054,15,.97],[169,104.7,0,11,.96],[175,103.8,0,4,1],[179,103.1,0,0,1]],0);
-  vents([[179,103.1,0,0,1],[181,102.6,0,5,.97],[184,102,0,10,.96],
-    [186,101.8,.11,11,.95],[189,101.4,.158,12,1],[195,100.6,.188,11,1],
-    [200,99,.185,10,1],[203,98.6,.121,9,1],[204,98.2,.074,10,.95],[205,98.2,0,8,.97],
-    [207,98,0,2,1],[209,97.7,0,0,1]],step/2);
-  p.lathe([[209,97.7],[211,97.3],[213,96.2],[214,94],[214,91,.75],[213,88,.56]]);
-  for (let k=0;k<7;k++) {
-    const a=(k+.5)*step, x=67*Math.cos(a), y=67*Math.sin(a);
-    p.lathe([[.02,112,.78],[3.3,112,.77],[4,112.6,.68],[4.9,112.3,.95],
-      [5.7,111.6,1],[7,110,1]],14,x,y);
+  for (let j=0;j<7;j++) {
+    const a=j*step-Math.PI/2, b=a+step/2;
+    const arc=r=>Array.from({length:pitch+1},(_,i)=>polar(r,a+step*(i/pitch-.25)));
+    p.cover([...arc(212),...arc(56).reverse()],[
+      mould(a,mirror(main),mirror(throat),19),
+      mould(b,mirror(slot),mirror(slit),13),
+      mould(b,bore(6),bore(4),7)
+    ],crown);
   }
-  return p.finish(true);
+  const cover=p.finish(true);
+  const {position,normal,color}=cover.attributes;
+  const n=new T.Vector3();
+  // Analytic normals remove tiny creases where the cuts meet the crown.
+  for(let i=0;i<position.count;i++) {
+    const x=position.getX(i),y=position.getY(i),r=Math.hypot(x,y)*1000;
+    // Shallow shadow around the recessed centre of the pressing.
+    const light=color.getX(i)*(.78+.22*T.MathUtils.clamp((r-56)/140,0,1));
+    color.setXYZ(i,light,light,light);
+    if(r<55.99 || Math.abs(position.getZ(i)*1000-crown(r))>.01)continue;
+    const slope=30*(r-80)/135**2;
+    n.set(x*slope,y*slope,r*.001).normalize();
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
+  return cover;
 }
 
 export function medallion() {
@@ -211,19 +269,38 @@ export function wheels(parent) {
   const steel = patches();
   // Dished steel face behind the cover. The ventilation band is in deep shade.
   steel.lathe([[.01,45,.36],[73,45,.45],[86,57,.49],[97,71,.75],[105,75,.88],
-    [113,76,.85],[119,74,.7],[126,68,.43],[130,64,.24],[132,56,.07],
-    [138,52,.04],[151,51,.03],[164,53,.04],[168,58,.11],[172,67,.32],
+    [113,76,.85],[119,74,.7],[126,68,.43]],80);
+  // Roll the ventilation holes in the steel disc into the surface, with
+  // four azimuth steps per sector at the join to each circular profile.
+  const edge=t=>T.MathUtils.clamp(2*Math.abs(t)-2,-1,1);
+  for(let i=0;i<20;i++) {
+    steel.grid(16,3,(j,t)=>{
+      const a=Math.PI/4-t*tau, bore=[0,17,15,14][j];
+      const r=147+(j?bore*Math.cos(a):21*edge(4*t-2.5));
+      const angle=tau*i/20+(j?bore*Math.sin(a)/r:tau/40*edge(4*t-1.5));
+      return [r,angle,68-(r-126)*10/42-[0,0,1,4][j],[.43,.41,.25,.09][j]];
+    });
+  }
+  steel.lathe([[168,58,.43],[172,67,.32],
     [177,73,.57],[183,74,.67],[192,73,.47],[198,75,.24],[201,84,.32],[210,89,.6],[214,89,.69],
-    [214,82],[203,79],[203,-79],[214,-86],[213,-89],[202,-87],[196,-75],[196,44],[178,50],[93,25],[.01,25]]);
-  mesh(assembly,'6.5J × 16',steel.finish(),material(0x404244,.47,.52,{vertexColors:true,side:T.DoubleSide}));
-  mesh(assembly,'Ford 7S71-1130-BF',wheelTrim(),material(0x92989e,.47,.45,{vertexColors:true,side:T.DoubleSide}));
-  mesh(assembly,'Ford centre',new T.CircleGeometry(.0275,48),medallion()).position.z=.1065;
+    [214,82],[203,79],[203,-79],[214,-86],[213,-89],[202,-87],[196,-75],[196,35,.1],[178,34,.1],[93,25,.1],[.01,25]],80);
+  // Short valve and dust cap through the top slot.
+  steel.lathe([[.01,108,.5],[4.4,108,.5],[5,107,.5],[5,98,.45],[4.6,97,.4],
+    [5.4,92,.5],[7,80,.54],[7,73,.42]],12,0,192);
+  mesh(assembly,'6.5J × 16',steel.finish(true),material(0x303133,.34,.67,{vertexColors:true,side:T.DoubleSide,envMapIntensity:.34}));
+  mesh(assembly,'Ford 7S71-1130-BF',wheelTrim(),material(0x9d9fa2,.49,.36,{vertexColors:true,side:T.DoubleSide}));
+  const badge=medallion();
+  badge.color.setHex(0xbac0cc);
+  mesh(assembly,'Ford centre',new T.CircleGeometry(.0275,48),badge).position.z=.1055;
   for (const x of [-1.425,1.425]) for (const side of [-1,1]) {
     const wheel = assembly.clone();
     wheel.name = 'wheel-'+(x>0?'front':'rear')+'-'+(side>0?'right':'left');
     wheel.children[0].name = wheel.name+"-tyre";
     wheel.position.set(x,.32145,side*(x>0?.794:.802));
     wheel.rotation.y=side>0?0:Math.PI;
+    // Let the rear trim, badge and valve stop at a different angle. The
+    // deformed rubber footprint stays on the road on all four corners.
+    if(x<0) for(const part of wheel.children.slice(1)) part.rotation.z=side*.65;
     parent.add(wheel);
   }
 }

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {build,download} from './model.js'
+import {updateDisplays,warsawTime} from './interior.js'
 import {setHatch,setCargo} from './exterior.js'
 import {makeSettings,viewerDefaults,resolvedScene} from './settings.mjs'
 import {makeAtmosphere} from './atmosphere.mjs'
@@ -11,8 +12,8 @@ const $=id=>document.getElementById(id)
 const main=document.querySelector('main'),nav=document.querySelector('nav'),canvas=document.querySelector('canvas')
 const V=T.Vector3, origin=new V(0,.72,0)
 const presets={
- front3q:['Przód ¾',1.13,.254,-1],front:['Przód',1,.105,0],side:['Profil',0,.063,-1],
- rear3q:['Tył ¾',-1.04,.248,1],rear:['Tył',-1,.111,0],
+ front3q:['Przód ¾',1.13,.254,-1],front:['Przód',1,.053,0],side:['Profil',0,.063,-1],
+ rear3q:['Tył ¾',-1.04,.248,1],rear:['Tył',-1,.021,0],
  top:['Góra',.061,1,-.004],detail:['Reflektor',1,.26,-.31],driver:['Kierowca',[-.35,1.115,-.374],[.71,.777,-.28]],passenger:['Pasażer',[-.29,1.145,.38],[.69,.769,0]],
  cockpit:['Kokpit',[-.404,1.004,0],[.45,.70,0]],grid:['Kratka',[-.038,1.13,0],[-1.15,.807,0]],boot:['Bagażnik',-1,.15,-.29]
 }
@@ -57,10 +58,16 @@ function show(){
  let reflections
  function makeReflections(){
  const studio=new RoomEnvironment(),gen=new T.PMREMGenerator(renderer)
- // Soft boxes run the full length of the panels.
+ // Two broad softboxes and lower black flags. The dark bands give the
+ // sill, doors and curved chrome a common horizon in the studio.
  for(let s of [-1,1]){
  const light=new T.Mesh(new T.PlaneGeometry(22,2.1),new T.MeshBasicMaterial({color:new T.Color(4.4,4.6,4.9),side:T.DoubleSide}))
- light.position.set(0,6.5,s*10.6);light.rotation.x=.42*s;studio.add(light)}
+ light.position.set(0,6.5,s*10.6);light.rotation.x=.42*s;studio.add(light)
+ const flag=new T.Mesh(new T.PlaneGeometry(30,3.25),new T.MeshBasicMaterial({color:0x14181d,side:T.DoubleSide}))
+ flag.position.set(0,-1.2,s*8.4);studio.add(flag)
+ const edge=new T.Mesh(new T.PlaneGeometry(25,.37),new T.MeshBasicMaterial({color:new T.Color(2.7,2.8,3.0),side:T.DoubleSide}))
+ edge.position.set(0,.96,s*8.4);studio.add(edge)
+ }
  reflections?.dispose()
  reflections=gen.fromScene(studio,.028,.1,70,{size:128})
  scene.environment=reflections.texture
@@ -101,7 +108,17 @@ function show(){
  const options=viewerDefaults(query)
  const rig=makeLighting(car,scene)
  const atmosphere=makeAtmosphere({scene,sun,fill,hemi,renderer,car})
- let live,phase=true,lamps,blinkTimer,solarTimer,wall=0
+ let live,phase=true,lamps,blinkTimer,minuteTimer,wall=0
+ // Keep the two clocks and the automatic sun on Warsaw time. Temperature
+ // belongs to the selected weather simulation and needs no network service.
+ const degrees={clear:9,cloud:7,wet:6,fog:3,rain:5,snow:-2}
+ function updateClock(){
+   clearTimeout(minuteTimer)
+   if(document.hidden)return
+   const now=Date.now()
+   if(updateDisplays(warsawTime(now),degrees[live.weather]))schedule()
+   minuteTimer=setTimeout(options.period==='auto'?apply:updateClock,60000-now%60000+20)
+ }
  function illuminate(){
    lamps=rig.apply(live,phase)
    lit=lamps.low||lamps.park||lamps.drl
@@ -117,9 +134,7 @@ function show(){
    }else if(!blinkTimer){
      blinkTimer=setInterval(()=>{phase=!phase;illuminate()},400)
    }
-   if(document.hidden||options.period!=='auto'){
-     clearInterval(solarTimer);solarTimer=0
-   }else if(!solarTimer)solarTimer=setInterval(apply,60000)
+   updateClock()
    illuminate()
  }
  document.addEventListener('visibilitychange',()=>{
